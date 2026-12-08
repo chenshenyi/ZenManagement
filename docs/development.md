@@ -1,0 +1,29 @@
+# 開發
+
+## 環境
+
+`mise trust && mise install`：裝好 Rust、轉檔工具、檢查工具，並把 git hooks 指到 `.config/git/hooks`。
+
+| 任務 | 做什麼 |
+|---|---|
+| `mise run zen -- <子命令>` | 跑命令列版 |
+| `mise run fmt` | 格式化（一定用這個，`cargo fmt` 不讀 `.config/rustfmt.toml`） |
+| `mise run check` | commit 前：格式、大檔、密鑰、資料夾規模、clippy、測試、依賴 |
+
+## 測試
+
+- 單元測試在各模組的 `#[cfg(test)] mod tests`。
+- 需要 Kobo 資料庫的測試用 `tests/kobo-fixture/`（`schema.sql` 是韌體 4.38 的結構、`data.sql` 是合成的內容）。
+- 寫電腦上的檔案（備份）一律經 `paths::Local`，測試用 `Local::under(暫存目錄)`。
+
+## 程式結構
+
+| 模組 | 內容 |
+|---|---|
+| `cli/` | 參數解析與輸出 |
+| `migrate/` | 從 Kobo 搬移：讀 Kobo 資料庫（`kobo`）、算計畫（`plan`）、文字（`report`）、執行（`mod.rs`） |
+| `zen/` | Zen 在 Kobo 上的位置（`layout`）、識別碼（`identity`）、書目（`catalog`）、書檔資料夾（`books`）、保護的寫入（`storage`） |
+| `device/` | Kobo 磁碟：路徑、資料庫的寫入流程（`database/`）、唯讀查詢（`sqlite`）、退出（`eject`） |
+| `maintenance/` | 清理 macOS 的殘留 |
+| `paths/` | 電腦上的位置（XDG） |
+| `problem.rs` | 錯誤與結束碼 |

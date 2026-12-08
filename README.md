@@ -1,0 +1,39 @@
+# Zen Management
+
+在 Mac 上管理 Kobo 上的 [Zen 閱讀器](https://github.com/chenshenyi/Zen)：Kobo 用 USB 接上、在 Kobo 上按「連線」之後使用。
+
+> 開發中：目前只有命令列版。書庫的自訂欄位、匯入書、安裝 Zen、Zen 的設定與視窗版接著做。
+
+## 功能
+
+- **從 Kobo 搬移**（`migrate`）：Kobo 原廠書庫裡側載的 EPUB、PDF 複製到 Zen 的書庫，書名、作者、系列與書櫃寫成 Zen 的自訂欄位，
+  然後把 Kobo 的書櫃標記刪除（`--keep-shelves` 不動書櫃）。原本的書檔不動；可以重跑，已搬過的書會略過。
+- **清理**（`clean`）：刪掉 macOS 在 Kobo 上留下的 `._*`、`.DS_Store`、Finder 垃圾桶與 Spotlight 索引，並停止索引。
+- **退出**（`eject`）：安全退出 Kobo。
+
+有副作用的子命令沒帶 `--apply` 只預覽。
+
+## 安裝與使用
+
+需要 [mise](https://mise.jdx.dev/)：
+
+```sh
+mise trust && mise install
+mise run zen -- migrate            # 預覽
+mise run zen -- migrate --apply    # 執行
+mise run zen -- eject
+```
+
+完整的規則見 [docs/cli.md](docs/cli.md)。
+
+## 備份與檔案位置
+
+- 寫入 Kobo 前，原本的檔案先備份到 `~/.local/share/zen-management/backups/`（`db/` 是 Kobo 的資料庫、`catalog/` 是 Zen 的書目），
+  各保留最近 20 份。`zen-management paths` 列出所有位置。
+- Zen 的書與書目在 Kobo 的 `.local/share/zen/`（隱藏資料夾，Kobo 原廠書庫看不到）。
+
+## 已知限制
+
+- Zen 只讀 EPUB 與 PDF；其他格式（CBZ、TXT…）搬移時略過，TXT 之後由匯入轉成 EPUB。
+- 書城買的書（有 DRM）不搬。
+- Kobo 的書櫃標記刪除後，Kobo 連上網路時會把刪除同步到 Kobo 帳號。

@@ -1,0 +1,132 @@
+[package]
+name = "zen-management"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "在 Mac 上管理 Kobo 上的 Zen 閱讀器：書庫與自訂欄位、匯入、設定、安裝（USB 掛載時使用）"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "zen-management"
+path = "src/main.rs"
+
+[dependencies]
+# 命令列解析
+clap = { version = "4.6.9", features = ["derive"] }
+# 從 Kobo 搬移時讀寫 KoboReader.sqlite（bundled：不依賴系統的 libsqlite3）
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+# 備份檔名（當地時間）與 Kobo 時間戳記（UTC）
+jiff = "1.0.2"
+# 讀資料庫的暫存複本、txt 轉檔的工作目錄
+tempfile = "3.27.0"
+# 磁碟容量（statvfs）
+nix = { version = "0.32.0", features = ["fs"] }
+# 寫入前後比對檔案的雜湊（Kobo 資料庫、書目）
+sha2 = "0.11.1"
+# 書目（library.json）與本機設定
+serde_json = "1.0.154"
+serde = { version = "1.0.229", features = ["derive"] }
+# 中文依 zh-TW 慣例（筆畫）排序：ICU4X 的排序規則（純 Rust、資料編進執行檔）
+icu_collator = "2.4.0"
+# 上面排序規則的語系（zh-TW）
+icu_locale_core = "2.4.0"
+
+# cargo bundle（mise run package）：打包成 macOS .app；圖示由 packaging/package.sh 從 packaging/icon.svg 產生。
+[package.metadata.bundle]
+name = "Zen 管理"
+identifier = "io.github.zen-management"
+icon = ["target/icon/AppIcon.icns"]
+category = "public.app-category.utilities"
+short_description = "管理 Kobo 上的 Zen 閱讀器"
+
+[package.metadata.bundle.osx]
+minimum_system_version = "13.0"
+
+[features]
+# 測試用的故障注入（ZEN_FAULT=fault:<注入點>）；debug 建置一律開啟，release 只有明確帶這個 feature 才編進去
+fault-injection = []
+
+# 只能更嚴，不能放寬（.claude/rules/code/lints.md）；例外用最小範圍的 #[expect(lint, reason = "...")]
+[lints.rust]
+# deny 而不是 forbid：Slint 產生的程式碼（src/gui/ui.rs 的 include_modules!）需要 unsafe，只在那裡 expect
+unsafe_code = "deny"
+missing_debug_implementations = "deny"
+# 沒有 unreachable_pub：這是單一 binary crate，模組都是私有的，跟 clippy::redundant_pub_crate 互相矛盾
+unused_qualifications = "deny"
+unused_lifetimes = "deny"
+single_use_lifetimes = "deny"
+trivial_casts = "deny"
+trivial_numeric_casts = "deny"
+let_underscore_drop = "deny"
+redundant_lifetimes = "deny"
+unused = { level = "deny", priority = -1 }
+rust_2018_idioms = { level = "deny", priority = -1 }
+future_incompatible = { level = "deny", priority = -1 }
+nonstandard_style = { level = "deny", priority = -1 }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+# 會 panic 的寫法
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+unreachable = "deny"
+indexing_slicing = "deny"
+string_slice = "deny"
+get_unwrap = "deny"
+unwrap_in_result = "deny"
+panic_in_result_fn = "deny"
+exit = "deny"
+# 不准繞過：例外只能用 #[expect] 並寫理由
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# 模組一律 foo/mod.rs，不要 foo.rs 加 foo/
+self_named_module_files = "deny"
+# 程式碼衛生
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+use_debug = "deny"
+as_conversions = "deny"
+shadow_unrelated = "deny"
+clone_on_ref_ptr = "deny"
+rc_buffer = "deny"
+mem_forget = "deny"
+str_to_string = "deny"
+string_add = "deny"
+format_push_string = "deny"
+lossy_float_literal = "deny"
+float_cmp_const = "deny"
+integer_division = "deny"
+empty_structs_with_brackets = "deny"
+if_then_some_else_none = "deny"
+let_underscore_must_use = "deny"
+let_underscore_untyped = "deny"
+map_err_ignore = "deny"
+multiple_inherent_impl = "deny"
+redundant_type_annotations = "deny"
+rest_pat_in_fully_bound_structs = "deny"
+same_name_method = "deny"
+tests_outside_test_module = "deny"
+try_err = "deny"
+unneeded_field_pattern = "deny"
+verbose_file_reads = "deny"
+wildcard_enum_match_arm = "deny"
+absolute_paths = "deny"
+renamed_function_params = "deny"
+infinite_loop = "deny"
+deref_by_slicing = "deny"
+create_dir = "deny"
+filetype_is_file = "deny"
+mixed_read_write_in_expression = "deny"
+unused_result_ok = "deny"
+cfg_not_test = "deny"
+
+[profile.release]
+# 減少 release 版的連結時間；這個工具不追求極致效能
+codegen-units = 16

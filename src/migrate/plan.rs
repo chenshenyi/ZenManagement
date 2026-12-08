@@ -134,6 +134,56 @@ fn values_of(book: &KoboBook, with_series: bool) -> Vec<(&'static str, Vec<Value
     values
 }
 
+/// kaf-cli 沒帶 `-author` 時寫進 epub 的作者；舊版匯入的書有這個值，不當作者
+const PLACEHOLDER_AUTHOR: &str = "YSTYLE";
+
+/// 合併同一本書的兩份：`Books/` 外（例如 Google Drive 下載的原檔）有一本、`Books/` 裡有同名（不含副檔名）的一本時，
+/// 用 `Books/` 的（匯入時轉過格式或最佳化過的，Zen 的進度與筆跡跟著它），另一份的書名、作者、系列、書櫃補進來。
+/// 回傳合併後的書與被合併掉的（路徑, 原因）
+fn merge_duplicates(books: &[KoboBook]) -> (Vec<KoboBook>, Vec<(String, String)>) {
+    let in_books = |book: &KoboBook| posix_parts(&book.relative).first().is_some_and(|first| *first == BOOKS_DIR);
+    let mut kept: Vec<KoboBook> = books
+        .iter()
+        .cloned()
+        .map(|mut book| {
+            if book.author == PLACEHOLDER_AUTHOR {
+                book.author.clear();
+            }
+            book
+        })
+        .collect();
+    let mut merged = Vec::new();
+    let mut index = 0;
+    while index < kept.len() {
+        let Some(book) = kept.get(index).cloned() else { break };
+        let twin = (!in_books(&book))
+            .then(|| {
+                kept.iter().position(|other| in_books(other) && book_stem(&other.relative) == book_stem(&book.relative))
+            })
+            .flatten();
+        let Some(twin) = twin.and_then(|position| kept.get_mut(position)) else {
+            index += 1;
+            continue;
+        };
+        fill(&mut twin.title, &book.title);
+        fill(&mut twin.author, &book.author);
+        fill(&mut twin.series, &book.series);
+        twin.series_number = twin.series_number.or(book.series_number);
+        twin.shelves.extend(book.shelves.iter().cloned());
+        twin.shelves.sort();
+        twin.shelves.dedup();
+        merged.push((book.relative.clone(), format!("跟 {} 是同一本，用 Books 裡的（資料合併過去）", twin.relative)));
+        kept.remove(index);
+    }
+    (kept, merged)
+}
+
+fn fill(target: &mut String, value: &str) {
+    if target.is_empty() {
+        value.clone_into(target);
+    }
+}
+
 /// Zen 書檔資料夾裡已有的檔：(相對路徑, 識別碼)
 pub type Existing = Vec<(String, String)>;
 
@@ -146,8 +196,9 @@ pub fn plan(volume: &Path, kobo: &KoboLibrary, loaded: &Catalog, existing: &Exis
     let mut taken: BTreeSet<String> = existing.iter().map(|(path, _)| path.clone()).collect();
     taken.extend(catalog.books.iter().map(|entry| entry.file.clone()));
     let mut ids: BTreeSet<String> = catalog.books.iter().map(|entry| entry.id.clone()).collect();
-    let (mut copies, mut adopted, mut skipped) = (Vec::new(), Vec::new(), Vec::new());
-    for book in &kobo.books {
+    let (books, mut skipped) = merge_duplicates(&kobo.books);
+    let (mut copies, mut adopted) = (Vec::new(), Vec::new());
+    for book in &books {
         let source = volume.join(&book.relative);
         if book.relative.is_empty() || source.starts_with(&layout.data) {
             continue;
@@ -187,6 +238,37 @@ pub fn plan(volume: &Path, kobo: &KoboLibrary, loaded: &Catalog, existing: &Exis
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn book(relative: &str, author: &str, shelves: &[&str]) -> KoboBook {
+        KoboBook {
+            relative: relative.to_owned(),
+            title: String::new(),
+            author: author.to_owned(),
+            series: String::new(),
+            series_number: None,
+            shelves: shelves.iter().map(|shelf| (*shelf).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn drive_originals_merge_into_the_books_copy() {
+        let books = [
+            book(".kobo/google_drive/歌.pdf", "某人", &["合唱"]),
+            book(".kobo/google_drive/小說.epub", "", &["小說"]),
+            book(".kobo/google_drive/只在雲端.pdf", "", &[]),
+            book("Books/歌.pdf", "", &["鋼琴"]),
+            book("Books/小說.kepub.epub", PLACEHOLDER_AUTHOR, &[]),
+        ];
+        let (kept, merged) = merge_duplicates(&books);
+        let relative: Vec<&str> = kept.iter().map(|book| book.relative.as_str()).collect();
+        assert_eq!(relative, [".kobo/google_drive/只在雲端.pdf", "Books/歌.pdf", "Books/小說.kepub.epub"]);
+        assert_eq!(
+            (kept[1].author.as_str(), kept[1].shelves.clone()),
+            ("某人", vec!["合唱".to_owned(), "鋼琴".to_owned()])
+        );
+        assert_eq!((kept[2].author.as_str(), kept[2].shelves.clone()), ("", vec!["小說".to_owned()]), "佔位的作者不算");
+        assert_eq!(merged.len(), 2);
+    }
 
     #[test]
     fn targets_keep_the_books_folders_and_avoid_collisions() {

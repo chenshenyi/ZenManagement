@@ -1,4 +1,4 @@
-//! 外部轉檔工具（OpenCC、kaf-cli）與 txt 編碼判斷。
+//! 外部轉檔工具（OpenCC）與 txt 編碼判斷。
 //!
 //! `OpenCC` 用官方 `opencc` 指令而不是純 Rust 的實作：2026-11-23 比對過 ferrous-opencc 0.4.0，
 //! 單一詞條全部一致，但連續文字約一成的行斷詞不同（例：「小丑跳梁」被轉成「小醜跳樑」）。
@@ -7,7 +7,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::io::{self, Write as _};
 use std::ops::RangeInclusive;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::str;
 
@@ -50,8 +50,6 @@ impl fmt::Display for TextEncoding {
 
 /// 簡轉繁（台灣用字與慣用詞，例：软件 → 軟體）
 const OPENCC_CONFIG: &str = "s2twp";
-const KAF_OUTPUT_STEM: &str = "book";
-const EPUB_SUFFIX: &str = ".epub";
 const UTF8_BOM: &[u8] = b"\xef\xbb\xbf";
 const BIG5_FIRST_LEAD: u8 = 0xA1;
 const BIG5_LAST_LEAD: u8 = 0xF9;
@@ -177,35 +175,6 @@ pub fn convert_file_to_traditional(opencc: &Path, source: &Path, destination: &P
         destination.as_os_str(),
     ];
     run_tool(opencc, &args, None, None).map(|_| ())
-}
-
-/// 在 source 所在目錄產生 epub（kaf-cli 的預設封面路徑以工作目錄為準）；一律明確帶 -author、-tips=false。
-/// 有指定封面圖時帶 -cover（放進新產生的 epub，不改使用者的任何檔案）
-pub fn txt_to_epub(kaf_cli: &Path, source: &Path, title: &str, author: &str, cover: Option<&Path>) -> Outcome<PathBuf> {
-    let work_dir = source.parent().unwrap_or_else(|| Path::new("."));
-    let mut args: Vec<&OsStr> = vec![
-        "-filename".as_ref(),
-        source.file_name().unwrap_or_default(),
-        "-bookname".as_ref(),
-        title.as_ref(),
-        "-author".as_ref(),
-        author.as_ref(),
-        "-format".as_ref(),
-        "epub".as_ref(),
-        "-tips=false".as_ref(),
-        "-out".as_ref(),
-        KAF_OUTPUT_STEM.as_ref(),
-    ];
-    if let Some(cover) = cover {
-        args.extend(["-cover".as_ref(), cover.as_os_str()]);
-    }
-    run_tool(kaf_cli, &args, None, Some(work_dir))?;
-    let output = work_dir.join(format!("{KAF_OUTPUT_STEM}{EPUB_SUFFIX}"));
-    if output.is_file() {
-        Ok(output)
-    } else {
-        Err(Problem::Fatal(format!("kaf-cli 沒有產生 {KAF_OUTPUT_STEM}{EPUB_SUFFIX}")))
-    }
 }
 
 #[cfg(test)]

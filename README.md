@@ -47,7 +47,7 @@ mise run zen -- eject
 ## 已知限制
 
 - Zen 只讀 EPUB 與 PDF；其他格式（CBZ、TXT…）搬移時略過，TXT 用 `import` 轉成 EPUB。
-- 匯入 TXT 要裝 kaf-cli 與 OpenCC（`mise install` 會裝）。
+- 匯入 TXT 時簡轉繁要裝 OpenCC（`mise install` 會裝）；TXT 轉成 Zen 的文字 EPUB 不用其他工具。
 - 書城買的書（有 DRM）不搬。
 - Kobo 的書櫃標記刪除後，Kobo 連上網路時會把刪除同步到 Kobo 帳號。
 

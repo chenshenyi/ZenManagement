@@ -6,7 +6,7 @@
 #
 # 1. 從 packaging/icon.svg 產生各尺寸 PNG，iconutil 合成 AppIcon.icns
 # 2. cargo bundle 產生 .app，再把 Zen 的發佈檔（Zen repo 的 mise run build，位置用 ZEN_REPO 指定、預設 ../Zen）
-#    放進 Contents/Resources/zen-dist（「安裝 Zen」從這裡複製）。轉檔工具（opencc、kaf-cli）不放進 .app（各自的授權另計），
+#    放進 Contents/Resources/zen-dist（「安裝 Zen」從這裡複製）。轉檔工具（opencc）不放進 .app（各自的授權另計），
 #    執行時才在 PATH 與 Homebrew 的位置找（src/import/converters.rs）
 # 3. 安裝：取代 ~/Applications 裡的舊版；發佈：執行檔裡的 repo 與家目錄路徑換成 . 與 ~，確認沒有本機路徑與使用者名稱後
 #    用 ditto 壓縮（不帶資源分支與延伸屬性），再確認 zip 裡只有預期的檔案

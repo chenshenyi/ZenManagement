@@ -14,8 +14,6 @@ postinstall = "git config core.hooksPath .config/git/hooks && git lfs install --
 [tools]
 # 管理工具本身（Cargo.toml）；clippy、rustfmt 明確列出（GitHub 的 macOS runner 上 rustup 預設只裝 minimal profile）
 rust = { version = "1.100.0", components = "clippy,rustfmt" }
-# txt 轉 epub（https://github.com/ystyle/kaf-cli）；裝在 mise 的目錄，不進 repo
-"github:ystyle/kaf-cli" = "1.3.16"
 # 簡轉繁（OpenCC 官方 Python 套件附的 opencc 指令）。純 Rust 的 ferrous-opencc 斷詞跟官方不同，
 # 見 src/import/converters.rs；下面的 Python 與 uv 只為了安裝這個指令
 "pipx:opencc" = "1.4.2"
@@ -44,7 +42,7 @@ depends = ["install"]
 run = "packaging/package.sh release"
 
 [tasks.install]
-description = "安裝 [tools] 的工具（Rust、kaf-cli、OpenCC、打包與檢查工具）"
+description = "安裝 [tools] 的工具（Rust、OpenCC、打包與檢查工具）"
 run = "mise install"
 
 [tasks.zen]

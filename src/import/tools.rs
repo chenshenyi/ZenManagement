@@ -1,4 +1,4 @@
-//! 找外部轉檔工具（OpenCC、kaf-cli）：執行時才找，不把建置那台電腦的路徑編進執行檔。
+//! 找外部轉檔工具（OpenCC）：執行時才找，不把建置那台電腦的路徑編進執行檔。
 //!
 //! 依序找 PATH、Homebrew 的位置、mise 安裝目錄裡的 `latest` 連結。從 Finder 開的 .app 的 PATH 只有系統目錄，
 //! 後兩者要自己補上；mise 的位置依 mise 的規則在執行時算出來，`latest` 不含版本號，mise 換版本後照樣找得到。
@@ -12,27 +12,21 @@ use crate::problem::{Outcome, Problem};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tool {
     OpenCc,
-    KafCli,
 }
 
 impl Tool {
-    pub const ALL: [Self; 2] = [Self::OpenCc, Self::KafCli];
+    pub const ALL: [Self; 1] = [Self::OpenCc];
 
     pub const fn command(self) -> &'static str {
         match self {
             Self::OpenCc => "opencc",
-            Self::KafCli => "kaf-cli",
         }
     }
 
-    /// 沒裝時怎麼安裝；kaf-cli 沒有 Homebrew 套件，從 GitHub 下載執行檔
+    /// 沒裝時怎麼安裝
     pub const fn install_hint(self) -> &'static str {
         match self {
             Self::OpenCc => "brew install opencc",
-            Self::KafCli => {
-                "從 https://github.com/ystyle/kaf-cli/releases 下載 darwin_arm64 版，解壓後把 kaf-cli 放進 /opt/homebrew/bin\
-                 （沒有這個資料夾時放進 /usr/local/bin；只用命令列版時放在 PATH 上任一資料夾也可以）"
-            }
         }
     }
 
@@ -40,7 +34,6 @@ impl Tool {
     const fn mise_latest(self) -> &'static str {
         match self {
             Self::OpenCc => "installs/pipx-opencc/latest/bin",
-            Self::KafCli => "installs/github-ystyle-kaf-cli/latest",
         }
     }
 }
@@ -49,7 +42,6 @@ impl Tool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tools {
     pub opencc: Option<PathBuf>,
-    pub kaf_cli: Option<PathBuf>,
 }
 
 /// Homebrew 的安裝位置（Apple 晶片、Intel）：從 Finder 開的 .app 的 PATH 只有系統目錄，要自己補上
@@ -83,13 +75,13 @@ fn find_tool_in(tool: Tool, search: &OsStr) -> Option<PathBuf> {
 pub fn find_tools() -> Tools {
     let mise_data = mise_data_dir(env::var_os("MISE_DATA_DIR"), env::var_os("XDG_DATA_HOME"), env::home_dir());
     let search = search_path(env::var_os("PATH").as_deref(), mise_data.as_deref());
-    Tools { opencc: find_tool_in(Tool::OpenCc, &search), kaf_cli: find_tool_in(Tool::KafCli, &search) }
+    Tools { opencc: find_tool_in(Tool::OpenCc, &search) }
 }
 
 pub fn require_tool(path: Option<&Path>, tool: Tool) -> Outcome<&Path> {
     path.ok_or_else(|| {
         Problem::Fatal(format!(
-            "找不到 {}，txt 轉 epub 需要它（其他格式用不到，先拿掉 txt 就能匯入）。安裝方式：{}。裝好後再試一次（找的位置：PATH、{}、mise 安裝的最新版）。",
+            "找不到 {}，txt 簡轉繁需要它（其他格式與不轉繁體的 txt 用不到，先拿掉 txt 就能匯入）。安裝方式：{}。裝好後再試一次（找的位置：PATH、{}、mise 安裝的最新版）。",
             tool.command(),
             tool.install_hint(),
             COMMON_TOOL_DIRECTORIES.join("、"),
@@ -105,13 +97,9 @@ mod tests {
 
     #[test]
     fn missing_tool_explains_how_to_install() {
-        for (tool, hint) in
-            [(Tool::OpenCc, "brew install opencc"), (Tool::KafCli, "github.com/ystyle/kaf-cli/releases")]
-        {
-            let message = require_tool(None, tool).err().map_or_else(String::new, |problem| problem.to_string());
-            assert!(message.contains(tool.command()) && message.contains(hint), "{tool:?}：{message}");
-            assert!(message.contains("/opt/homebrew/bin"), "{tool:?}：{message}");
-        }
+        let message = require_tool(None, Tool::OpenCc).err().map_or_else(String::new, |problem| problem.to_string());
+        assert!(message.contains("opencc") && message.contains("brew install opencc"), "{message}");
+        assert!(message.contains("/opt/homebrew/bin"), "{message}");
     }
 
     /// 從 Finder 開的 .app 的 PATH 沒有 Homebrew 與 mise：PATH 之後一定接上 Homebrew，最後是 mise 的 latest
@@ -121,14 +109,7 @@ mod tests {
         let mise = Path::new("/m");
         assert_eq!(
             search_path(Some(&joined(&["/usr/bin", "/bin"])), Some(mise)),
-            joined(&[
-                "/usr/bin",
-                "/bin",
-                "/opt/homebrew/bin",
-                "/usr/local/bin",
-                "/m/installs/pipx-opencc/latest/bin",
-                "/m/installs/github-ystyle-kaf-cli/latest",
-            ])
+            joined(&["/usr/bin", "/bin", "/opt/homebrew/bin", "/usr/local/bin", "/m/installs/pipx-opencc/latest/bin",])
         );
         assert_eq!(search_path(None, None), joined(&["/opt/homebrew/bin", "/usr/local/bin"]));
     }
@@ -153,15 +134,15 @@ mod tests {
         use std::os::unix::fs::{PermissionsExt as _, symlink};
 
         let mise = tempfile::tempdir().unwrap();
-        let tool_dir = mise.path().join("installs/github-ystyle-kaf-cli");
-        fs::create_dir_all(tool_dir.join("1.3.16")).unwrap();
-        let program = tool_dir.join("1.3.16/kaf-cli");
+        let tool_dir = mise.path().join("installs/pipx-opencc");
+        fs::create_dir_all(tool_dir.join("1.4.2/bin")).unwrap();
+        let program = tool_dir.join("1.4.2/bin/opencc");
         fs::write(&program, "#!/bin/sh\n").unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
-        symlink("./1.3.16", tool_dir.join("latest")).unwrap();
         let search = search_path(None, Some(mise.path()));
-        assert_eq!(find_tool_in(Tool::KafCli, &search), Some(tool_dir.join("latest/kaf-cli")));
-        assert_eq!(find_tool_in(Tool::OpenCc, &search), None, "沒裝的工具");
+        assert_eq!(find_tool_in(Tool::OpenCc, &search), None, "還沒有 latest 連結");
+        symlink("./1.4.2", tool_dir.join("latest")).unwrap();
+        assert_eq!(find_tool_in(Tool::OpenCc, &search), Some(tool_dir.join("latest/bin/opencc")));
     }
 
     #[test]
@@ -170,14 +151,13 @@ mod tests {
 
         let installed = tempfile::tempdir().unwrap();
         let empty = tempfile::tempdir().unwrap();
-        let program = installed.path().join("kaf-cli");
+        let program = installed.path().join("opencc");
         fs::write(&program, "#!/bin/sh\n").unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
         let search = env::join_paths([empty.path(), installed.path()]).unwrap();
-        assert_eq!(find_tool_in(Tool::KafCli, &search), Some(program.clone()), "找得到");
-        assert_eq!(find_tool_in(Tool::OpenCc, &search), None, "沒裝的工具");
-        assert_eq!(find_tool_in(Tool::KafCli, empty.path().as_os_str()), None, "目錄裡沒有");
+        assert_eq!(find_tool_in(Tool::OpenCc, &search), Some(program.clone()), "找得到");
+        assert_eq!(find_tool_in(Tool::OpenCc, empty.path().as_os_str()), None, "目錄裡沒有");
         fs::set_permissions(&program, fs::Permissions::from_mode(0o644)).unwrap();
-        assert_eq!(find_tool_in(Tool::KafCli, &search), None, "沒有執行權限的不算");
+        assert_eq!(find_tool_in(Tool::OpenCc, &search), None, "沒有執行權限的不算");
     }
 }

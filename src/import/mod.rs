@@ -1,4 +1,4 @@
-//! 匯入書到 Zen 的書庫：EPUB、PDF 原樣（PDF 可選最佳化），txt 轉成 UTF-8、預設簡轉繁、再用 kaf-cli 轉成 EPUB。
+//! 匯入書到 Zen 的書庫：EPUB、PDF 原樣（PDF 可選最佳化），txt 轉成 UTF-8、預設簡轉繁、再轉成 Zen 的文字 EPUB（`text`）。
 //! 轉檔在電腦上的暫存目錄做，Kobo 上只放成品；書檔與書目同一次寫好（指定的欄位值一起寫進書目），
 //! Zen 直接讀自己的書目，不用像 Kobo 原廠書庫那樣先退出、重新連線才能整理。
 
@@ -6,6 +6,7 @@ pub mod converters;
 pub mod pdf;
 #[cfg(test)]
 mod tests;
+pub mod text;
 pub mod tools;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,7 +25,7 @@ use crate::problem::{Outcome, Problem};
 use crate::zen::books::{copy_in, remove_copies};
 use crate::zen::catalog::Entry;
 use crate::zen::identity;
-use converters::{TextEncoding, convert_file_to_traditional, to_traditional, to_utf8, txt_to_epub};
+use converters::{TextEncoding, convert_file_to_traditional, to_traditional, to_utf8};
 use pdf::{is_optimized, optimize_pdf};
 use tools::{Tool, find_tools, require_tool};
 
@@ -94,12 +95,8 @@ pub fn plan(session: &Session, sources: &[PathBuf], options: &Options) -> Outcom
     }
     let tools = find_tools();
     let has_txt = sources.iter().any(|source| Format::of(source) == Some(Format::Txt));
-    let opencc = if has_txt {
-        require_tool(tools.kaf_cli.as_deref(), Tool::KafCli)?;
-        options.traditional.then(|| require_tool(tools.opencc.as_deref(), Tool::OpenCc)).transpose()?
-    } else {
-        None
-    };
+    let opencc =
+        if has_txt && options.traditional { Some(require_tool(tools.opencc.as_deref(), Tool::OpenCc)?) } else { None };
     let mut taken: BTreeSet<String> = session.files.iter().map(|(file, _)| file.clone()).collect();
     let mut items = Vec::new();
     for source in sources {
@@ -160,7 +157,6 @@ fn prepare(item: &Item, options: &Options, work: &Path) -> Outcome<PathBuf> {
         }
         Format::Txt => {
             let tools = find_tools();
-            let kaf_cli = require_tool(tools.kaf_cli.as_deref(), Tool::KafCli)?;
             let title = book_stem(&item.target).rsplit('/').next().unwrap_or_default().to_owned();
             let bytes = fs::read(&item.source)
                 .map_err(|error| Problem::Fatal(format!("讀不到 {}：{error}", item.source.display())))?;
@@ -175,8 +171,12 @@ fn prepare(item: &Item, options: &Options, work: &Path) -> Outcome<PathBuf> {
                 convert_file_to_traditional(opencc, &text, &converted)?;
                 fs::rename(&converted, &text).map_err(|error| Problem::Fatal(error.to_string()))?;
             }
-            // 書名是放進 Kobo 的檔名（簡轉繁時已經轉過）；一律明確帶 -author（kaf-cli 沒帶時寫 YSTYLE），作者交給 Zen 的自訂欄位
-            txt_to_epub(kaf_cli, &text, &title, "", None)
+            let content = fs::read_to_string(&text).map_err(|error| Problem::Fatal(error.to_string()))?;
+            // 書名是放進 Kobo 的檔名（簡轉繁時已經轉過）；作者不寫進 EPUB，交給 Zen 的自訂欄位
+            let language = if options.traditional { "zh-Hant" } else { "zh" };
+            let output = work.join("book.epub");
+            text::txt_to_epub(&content, &title, language, &output)?;
+            Ok(output)
         }
     }
 }

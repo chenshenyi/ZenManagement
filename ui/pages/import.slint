@@ -1,4 +1,4 @@
-// 匯入：選檔、放哪個資料夾、每本都寫的欄位值、txt 與 PDF 的選項
+// 匯入：選檔、每本都寫的欄位值、txt 與 PDF 的選項
 
 import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
@@ -90,13 +90,6 @@ export component ImportPage inherits HorizontalLayout {
                     width: parent.width - 12px;
                     spacing: 12px;
                     alignment: start;
-                    Field {
-                        label: "放在哪個資料夾（空白是最上層，用「/」分層）";
-                        TextField {
-                            text <=> AppState.import-folder;
-                            placeholder: "例如：小說/武俠";
-                        }
-                    }
                     Text {
                         text: "每本都寫的欄位值";
                         color: Theme.text;

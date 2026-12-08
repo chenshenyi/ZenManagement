@@ -1,4 +1,4 @@
-//! 匯入頁：選檔、資料夾、欄位值與轉檔選項；轉檔在背景執行。
+//! 匯入頁：選檔、欄位值與轉檔選項；轉檔在背景執行。
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -99,7 +99,6 @@ pub fn run(gui: &Rc<Gui>) {
         encoding,
         traditional: globals.get_import_traditional(),
         optimize_pdf: globals.get_import_optimize_pdf(),
-        folder: globals.get_import_folder().trim().to_owned(),
         values: values(gui, &rows),
     };
     let files = gui.state.borrow().import_files.clone();

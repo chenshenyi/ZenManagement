@@ -64,25 +64,25 @@ fn moves_books_fields_and_shelves_then_reruns_cleanly() {
     let layout = Layout::of(&volume);
     let catalog = Catalog::load(&layout).unwrap().catalog;
     let entry = |file: &str| catalog.books.iter().find(|entry| entry.file == file).unwrap();
-    let star = entry("小說/星河旅人.kepub.epub");
+    let star = entry("星河旅人.kepub.epub");
     assert_eq!(texts(star, "書名"), ["星河旅人"]);
     assert_eq!(texts(star, "作者"), ["林小雨"]);
     assert_eq!(texts(star, "書櫃"), ["小說"]);
     assert_eq!(texts(entry("雲端講義.pdf"), "書櫃"), ["旅行"], "Google Drive 的書放最上層");
-    assert_eq!(texts(entry("散文/山居筆記.pdf"), "書櫃"), Vec::<String>::new(), "已刪的書櫃不搬");
+    assert_eq!(texts(entry("山居筆記.pdf"), "書櫃"), Vec::<String>::new(), "已刪的書櫃不搬");
     assert_eq!(texts(entry("測試手冊.pdf"), "書名"), ["Manual Draft"]);
     assert_eq!(texts(entry("測試手冊.pdf"), "作者"), ["Draft Author"]);
-    let tenth = entry("系列/第10冊.epub");
+    let tenth = entry("第10冊.epub");
     assert_eq!(
         (texts(tenth, "系列"), tenth.values.get("集數").cloned()),
         (vec!["星際".to_owned()], Some(vec![Value::Number(10.0)]))
     );
-    assert!(!entry("系列/apple.epub").values.contains_key("集數"), "沒有系列的書不寫集數");
-    assert_ne!(entry("散文/同名之書.epub").id, entry("小說/同名之書.epub").id);
+    assert!(!entry("apple.epub").values.contains_key("集數"), "沒有系列的書不寫集數");
+    assert_ne!(entry("同名之書.epub").id, entry("同名之書 (2).epub").id, "同名的放在同一層，加 (2)");
     for relative in FILES {
         assert!(volume.join(relative).exists(), "原檔不動：{relative}");
     }
-    assert_eq!(fs::read_to_string(layout.book("小說/霧港來信.epub")).unwrap(), "合成的書檔：Books/小說/霧港來信.epub");
+    assert_eq!(fs::read_to_string(layout.book("霧港來信.epub")).unwrap(), "合成的書檔：Books/小說/霧港來信.epub");
 
     let database = volume.join(".kobo/KoboReader.sqlite");
     let live = read_copy(&database, |connection| {

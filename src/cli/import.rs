@@ -18,9 +18,6 @@ pub struct ImportArgs {
     /// EPUB、PDF、txt
     #[arg(required = true)]
     files: Vec<PathBuf>,
-    /// 放在 Zen 書檔資料夾的哪個子資料夾（例：小說/長篇）
-    #[arg(long, default_value = "")]
-    folder: String,
     /// 每本書都寫的欄位值：欄位=值（可以寫好幾次，例：--value 書櫃=小說 --value 作者=某人）
     #[arg(long = "value")]
     values: Vec<String>,
@@ -50,12 +47,6 @@ pub fn run(args: &ImportArgs) -> Outcome {
                 .ok_or_else(|| Problem::Usage(format!("--value 要寫成 欄位=值：{pair}")))
         })
         .collect::<Outcome<Vec<_>>>()?;
-    let options = Options {
-        encoding,
-        traditional: !args.keep_simplified,
-        optimize_pdf: args.optimize_pdf,
-        folder: args.folder.clone(),
-        values,
-    };
+    let options = Options { encoding, traditional: !args.keep_simplified, optimize_pdf: args.optimize_pdf, values };
     print_report(import(&args.volume.volume, &args.files, &options, args.apply.apply))
 }

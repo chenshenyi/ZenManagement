@@ -93,13 +93,9 @@ fn add_fields(catalog: &mut Catalog, wanted: Vec<Field>) -> Outcome<Vec<String>>
     Ok(added)
 }
 
-/// 放在 Zen 書檔資料夾的哪裡：`Books/` 底下的保留資料夾結構，其他（例如 Google Drive 下載的）放最上層
+/// 放在 Zen 書檔資料夾的哪裡：一律放最上層，不保留 Kobo 上的資料夾
 fn target_for(relative: &str) -> String {
-    let parts = posix_parts(relative);
-    match parts.split_first() {
-        Some((first, rest)) if *first == BOOKS_DIR && !rest.is_empty() => rest.join("/"),
-        _ => parts.last().copied().unwrap_or_default().to_owned(),
-    }
+    posix_parts(relative).last().copied().unwrap_or_default().to_owned()
 }
 
 /// 檔名已被用掉時加「 (2)」「 (3)」…（加在副檔名前）
@@ -271,8 +267,8 @@ mod tests {
     }
 
     #[test]
-    fn targets_keep_the_books_folders_and_avoid_collisions() {
-        assert_eq!(target_for("Books/小說/甲.epub"), "小說/甲.epub");
+    fn targets_are_flat_and_avoid_collisions() {
+        assert_eq!(target_for("Books/小說/甲.epub"), "甲.epub");
         assert_eq!(target_for("Books/甲.pdf"), "甲.pdf");
         assert_eq!(target_for(".kobo/google_drive/講義.pdf"), "講義.pdf");
         let taken: BTreeSet<String> = ["甲.pdf".to_owned(), "甲 (2).pdf".to_owned()].into();

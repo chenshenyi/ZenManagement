@@ -20,8 +20,7 @@
 讀 Kobo 原廠資料庫（暫存複本）裡的側載書（`ContentType` 6、`ContentID` 以 `file:///mnt/onboard/` 開頭）：
 
 - 只搬 EPUB（含 `.kepub.epub`）與 PDF；其他格式、找不到的檔列在「略過」。
-- 位置：`Books/` 底下的保留資料夾結構（`Books/小說/甲.epub` → `books/小說/甲.epub`），其他（例如 Google Drive 下載的）放最上層；
-  檔名已被用掉時加「 (2)」。
+- 位置：一律放在 Zen 的 `books/` 最上層，不保留 Kobo 上的資料夾（`Books/小說/甲.epub` → `books/甲.epub`）；檔名已被用掉時加「 (2)」。
 - 同一本書有兩份：`Books/` 外（例如 Google Drive 下載的原檔）一本、`Books/` 裡同名（不含副檔名，`.kepub.epub` 整個算副檔名）一本時，
   用 `Books/` 的（舊版匯入時轉成 kepub 或 PDF 最佳化過的，Zen 的進度與筆跡跟著它），另一份的書名、作者、系列、書櫃補進來，
   另一份列在「略過」。作者是 `YSTYLE`（kaf-cli 沒帶 `-author` 時的預設值）的不算作者。
@@ -68,9 +67,9 @@
 
 ## import：匯入書
 
-`import <檔案>… [--folder <資料夾>] [--value 欄位=值]… [--encoding auto|utf-8-sig|gb18030|big5] [--keep-simplified] [--optimize-pdf] [--apply]`
+`import <檔案>… [--value 欄位=值]… [--encoding auto|utf-8-sig|gb18030|big5] [--keep-simplified] [--optimize-pdf] [--apply]`
 
-- 收 EPUB、PDF、TXT；其他副檔名拒絕。書放到 Zen 的 `books/<資料夾>/`（`--folder` 以「/」分隔，不能有 `..` 或隱藏資料夾），同名時加「 (2)」。
+- 收 EPUB、PDF、TXT；其他副檔名拒絕。書一律放在 Zen 的 `books/` 最上層（不分資料夾），同名時加「 (2)」。
 - EPUB 原樣複製。PDF 加 `--optimize-pdf` 時裁白邊、每頁畫成 Sage 螢幕大小的 4 位元灰階圖（已最佳化過的不再做）；格式見下面的「PDF 最佳化」。
 - TXT 不論原始編碼先轉成不帶 BOM 的 UTF-8（`--encoding auto` 依常用字判斷），預設用 OpenCC（s2twp）簡轉繁（內文、檔名與書名一起轉，
   `--keep-simplified` 不轉），再用 kaf-cli 轉成 EPUB。作者不寫進 EPUB（交給自訂欄位）。要轉 TXT 時找不到 kaf-cli（簡轉繁時還有 opencc）就拒絕。

@@ -39,8 +39,6 @@ pub struct Options {
     pub traditional: bool,
     /// PDF 裁白邊、每頁畫成 Sage 螢幕大小的灰階圖
     pub optimize_pdf: bool,
-    /// 放在 Zen 書檔資料夾的哪個子資料夾（以「/」分隔，空白是最上層）
-    pub folder: String,
     /// 每本書都寫的欄位值：(欄位, 值)
     pub values: Vec<(String, String)>,
 }
@@ -85,12 +83,8 @@ fn unique(wanted: &str, taken: &BTreeSet<String>) -> String {
         .unwrap_or_default()
 }
 
-/// 檢查來源、欄位值與工具，算出放在哪；不寫任何東西
+/// 檢查來源、欄位值與工具，算出檔名（都在 `books/` 最上層）；不寫任何東西
 pub fn plan(session: &Session, sources: &[PathBuf], options: &Options) -> Outcome<Vec<Item>> {
-    let folder: Vec<&str> = options.folder.split('/').map(str::trim).filter(|part| !part.is_empty()).collect();
-    if folder.iter().any(|part| part.starts_with('.') || *part == "..") {
-        return Err(Problem::Usage(format!("資料夾不能以「.」開頭：{}", options.folder)));
-    }
     // 欄位值先在一份複本上試寫，有錯在預覽就擋下
     let mut trial = session.catalog.clone();
     trial.books.push(Entry { id: String::new(), file: String::new(), added: 0, values: BTreeMap::new() });
@@ -121,8 +115,8 @@ pub fn plan(session: &Session, sources: &[PathBuf], options: &Options) -> Outcom
             (Format::Txt, None) => format!("{}.epub", book_stem(&name)),
             (Format::Epub | Format::Pdf, _) => name,
         };
-        let wanted = folder.iter().copied().chain([name.as_str()]).collect::<Vec<_>>().join("/");
-        let target = unique(&wanted, &taken);
+        // 書一律放在 `books/` 最上層，不分資料夾
+        let target = unique(&name, &taken);
         taken.insert(target.clone());
         items.push(Item { source: source.clone(), format, target });
     }

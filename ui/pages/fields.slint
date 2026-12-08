@@ -22,14 +22,20 @@ component FieldItem inherits Rectangle {
         padding-right: 12px;
         spacing: 10px;
         alignment: stretch;
+        // 只有名稱會伸縮；其他元件都是固定寬度，勾選、改名時名稱的寬度不變
         name := TextField {
             min-width: 140px;
+            horizontal-stretch: 1;
             text: root.field.name;
             y: (parent.height - self.height) / 2;
             accepted(text) => { AppState.field-rename(root.field.name, text); }
         }
-        if name.text != root.field.name: ActionButton {
+        // 一直佔著位置，名稱改了才出現
+        ActionButton {
             text: "改名…";
+            width: 76px;
+            horizontal-stretch: 0;
+            visible: name.text != root.field.name;
             y: (parent.height - self.height) / 2;
             clicked => { AppState.field-rename(root.field.name, name.text); }
         }
@@ -41,6 +47,8 @@ component FieldItem inherits Rectangle {
         }
         CheckBox {
             text: "可多個";
+            width: 84px;
+            horizontal-stretch: 0;
             checked: root.field.multiple;
             toggled => { AppState.field-multiple(root.field.name, self.checked); }
         }

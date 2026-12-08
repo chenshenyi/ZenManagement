@@ -119,6 +119,7 @@
 | `pen-width` | 0.5～30 | 4 |
 | `full-refresh-every` | 0～100 | 8 |
 | `rotation` | 0～3 | 0 |
+| `sleep-after` | 0～1440（分鐘，0 不自動休眠） | 10 |
 | `light.on` | true／false | true |
 | `light.brightness` | 0～100 | 30 |
 | `light.warmth` | 0～10 | 3 |

@@ -38,7 +38,7 @@ pub struct Key {
 
 pub const SORT_CHOICES: [&str; 4] = ["recent", "added", "file", "field"];
 
-pub const KEYS: [Key; 14] = [
+pub const KEYS: [Key; 15] = [
     Key {
         name: "font-size", label: "EPUB 字級（像素）", kind: Kind::Float { min: 16.0, max: 160.0 }, default: "44"
     },
@@ -60,6 +60,12 @@ pub const KEYS: [Key; 14] = [
         label: "螢幕方向（0 直式，1～3 順時針轉 90 度的倍數）",
         kind: Kind::Integer { min: 0, max: 3 },
         default: "0",
+    },
+    Key {
+        name: "sleep-after",
+        label: "多久沒操作自動休眠（分鐘，0 不自動休眠）",
+        kind: Kind::Integer { min: 0, max: 1440 },
+        default: "10",
     },
     Key { name: "light.on", label: "前光開著", kind: Kind::Bool, default: "true" },
     Key {
@@ -222,6 +228,8 @@ mod tests {
         assert_eq!(parse(find("font-size"), "50"), Ok(Value::Float(50.0)), "整數寫成浮點數，Zen 的 f32 才讀得懂");
         assert!(parse(find("font-size"), "大").is_err());
         assert!(parse(find("rotation"), "4").is_err());
+        assert_eq!(parse(find("sleep-after"), "30"), Ok(Value::Integer(30)));
+        assert!(parse(find("sleep-after"), "-1").is_err());
         assert_eq!(parse(find("light.on"), "off"), Ok(Value::Boolean(false)));
         assert!(parse(find("sort.by"), "title").is_err());
         assert!(key("unknown").is_err());

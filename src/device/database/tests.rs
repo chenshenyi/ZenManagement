@@ -106,6 +106,33 @@ fn writes_through_local_copy_and_backs_up() {
     assert_eq!(device.backup_count(), 1);
 }
 
+/// 讓資料庫有沒被用到的頁（真機的資料庫本來就有）：刪表留下 freelist，再把檔頭的 freelist 清成空的
+fn leak_pages(database: &Path) {
+    let connection = Connection::open(database).unwrap();
+    connection
+        .execute_batch(
+            "create table filler (data blob); insert into filler values (zeroblob(8192)); drop table filler;",
+        )
+        .unwrap();
+    connection.query_row("pragma wal_checkpoint(TRUNCATE)", [], |_| Ok(())).unwrap();
+    connection.close().unwrap();
+    let mut bytes = fs::read(database).unwrap();
+    bytes[32..40].fill(0);
+    fs::write(database, bytes).unwrap();
+    for suffix in [WAL_SUFFIX, SHM_SUFFIX] {
+        remove_if_exists(&sidecar(database, suffix)).unwrap();
+    }
+}
+
+#[test]
+fn leaked_pages_already_there_do_not_block_writes() {
+    let device = Device::new();
+    leak_pages(&device.database);
+    assert!(check_copy(&device.database).is_err_and(|reason| reason.contains("never used")), "前提：本來就有");
+    device.rename(&[]).unwrap();
+    assert_eq!(device.title(), RENAMED);
+}
+
 #[test]
 fn empty_wal_and_shm_do_not_block_and_are_removed() {
     let device = Device::new();

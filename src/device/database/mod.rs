@@ -194,12 +194,30 @@ fn failed(step: &str) -> impl Fn(io::Error) -> WriteError + '_ {
     move |error| WriteError::Failed(format!("{step}：{error}"))
 }
 
+/// `integrity_check` 只報「Page N: never used」：沒被任何表或 freelist 用到的頁（只佔空間，資料完好）。
+/// 2026-12-08 真機（韌體 4.38）的資料庫本來就有 6 頁；寫入後跟寫入前完全相同就不擋（寫入沒有讓它變糟）
+fn only_leaked_pages(report: &str) -> bool {
+    let mut lines = report.lines().filter(|line| *line != INTEGRITY_HEADER);
+    lines.clone().next().is_some()
+        && lines.all(|line| {
+            line.strip_prefix(PAGE_PREFIX)
+                .and_then(|rest| rest.strip_suffix(NEVER_USED_SUFFIX))
+                .is_some_and(|number| number.parse::<u32>().is_ok())
+        })
+}
+
+const INTEGRITY_HEADER: &str = "*** in database main ***";
+const PAGE_PREFIX: &str = "Page ";
+const NEVER_USED_SUFFIX: &str = ": never used";
+
 /// 在本機副本上以單一交易執行 write，checkpoint 後檢查完整性
 fn apply_locally<E: fmt::Display>(
     local: &Path,
     write: impl FnOnce(&Transaction<'_>) -> Result<(), E>,
 ) -> Result<(), String> {
     let mut connection = Connection::open(local).map_err(|error| error.to_string())?;
+    let baseline: String =
+        connection.query_row(INTEGRITY_SQL, [], |row| row.get(0)).map_err(|error| error.to_string())?;
     let transaction = connection.transaction().map_err(|error| error.to_string())?;
     write(&transaction).map_err(|error| error.to_string())?;
     transaction.commit().map_err(|error| error.to_string())?;
@@ -211,7 +229,7 @@ fn apply_locally<E: fmt::Display>(
     }
     let integrity: String =
         connection.query_row(INTEGRITY_SQL, [], |row| row.get(0)).map_err(|error| error.to_string())?;
-    if integrity != INTEGRITY_OK {
+    if integrity != INTEGRITY_OK && !(integrity == baseline && only_leaked_pages(&baseline)) {
         return Err(format!("完整性檢查沒過（{integrity}）"));
     }
     connection.close().map_err(|(_, error)| error.to_string())?;
@@ -414,6 +432,15 @@ pub fn kobo_timestamp(now: Timestamp) -> String {
 #[cfg(test)]
 mod timestamp_tests {
     use super::*;
+
+    #[test]
+    fn leaked_pages_are_recognised_and_nothing_else() {
+        assert!(only_leaked_pages("*** in database main ***\nPage 252: never used\nPage 813: never used"));
+        assert!(only_leaked_pages("Page 9: never used"));
+        assert!(!only_leaked_pages("ok"));
+        assert!(!only_leaked_pages("*** in database main ***"));
+        assert!(!only_leaked_pages("*** in database main ***\nPage 9: never used\nrow 3 missing from index x"));
+    }
 
     #[test]
     fn kobo_timestamp_is_utc() {

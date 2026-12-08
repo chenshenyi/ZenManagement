@@ -3,6 +3,8 @@
 //! 每個子命令都接受 --volume（預設 /Volumes/KOBOeReader）。有副作用的子命令沒帶 --apply 只印出將執行的動作。
 //! exit code：0 成功；1 無法完成；2 參數有誤；3 拒絕（Kobo 沒有變更）；4 寫入失敗、已從備份還原；5 寫入失敗且還原失敗。
 
+mod library;
+
 use std::path::{Path, PathBuf};
 
 use clap::{Args, Parser, Subcommand};
@@ -21,7 +23,7 @@ const AFTER_HELP: &str = "每個子命令都接受 --volume（預設 /Volumes/KO
 有副作用的子命令沒帶 --apply 只印出將執行的動作；寫入前一律先備份（位置見 zen-management paths）。\n\
 exit code：0 成功；1 無法完成；2 參數有誤；3 拒絕（Kobo 沒有變更）；\n\
 4 寫入失敗、已從備份還原；5 寫入失敗且還原失敗（照訊息手動還原）。";
-const APPLY_HINT: &str = "加上 --apply 執行。";
+pub const APPLY_HINT: &str = "加上 --apply 執行。";
 /// Kobo 的系統資料夾：有它才是 Kobo
 const KOBO_FOLDER: &str = ".kobo";
 
@@ -33,10 +35,10 @@ pub struct Cli {
 }
 
 #[derive(Debug, Args)]
-struct Volume {
+pub struct Volume {
     /// Kobo 掛載位置
-    #[arg(long, default_value = DEFAULT_VOLUME)]
-    volume: PathBuf,
+    #[arg(long, global = true, default_value = DEFAULT_VOLUME)]
+    pub volume: PathBuf,
 }
 
 #[derive(Debug, Subcommand)]
@@ -53,6 +55,14 @@ enum Command {
         #[arg(long)]
         apply: bool,
     },
+    /// 列出或修改 Zen 書庫的自訂欄位（沒有子命令時列出）
+    Fields(library::FieldsArgs),
+    /// 列出 Zen 書庫裡的書與各欄位的值
+    Books(library::BooksArgs),
+    /// 改一本書某個欄位的值（預設只預覽）
+    Set(library::SetArgs),
+    /// 從 Zen 書庫移除書：書檔移到電腦的 ~/zen-removed/<日期>/books/（預設只預覽）
+    Remove(library::RemoveArgs),
     /// 清除 macOS 在 Kobo 上留下的殘留檔並停止 Spotlight 索引（預設只預覽）
     Clean {
         #[command(flatten)]
@@ -78,13 +88,17 @@ enum Command {
 
 /// 命令列唯一的輸出口
 #[expect(clippy::print_stdout, reason = "CLI 的結果印到 stdout")]
-fn print_lines(lines: &[String]) {
+pub fn print_lines(lines: &[String]) {
     println!("{}", lines.join("\n"));
 }
 
 pub fn run(cli: &Cli) -> Outcome {
     match &cli.command {
         Command::Migrate { volume, keep_shelves, apply } => migrate(&volume.volume, !keep_shelves, *apply),
+        Command::Fields(args) => library::fields(args),
+        Command::Books(args) => library::books(args),
+        Command::Set(args) => library::set_values(args),
+        Command::Remove(args) => library::remove_books(args),
         Command::Clean { volume, apply } => clean(&volume.volume, *apply),
         Command::Eject { volume, ignore_interrupted } => eject_kobo(&volume.volume, *ignore_interrupted),
         Command::Paths { volume } => paths(&volume.volume),

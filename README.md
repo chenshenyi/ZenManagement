@@ -2,12 +2,15 @@
 
 在 Mac 上管理 Kobo 上的 [Zen 閱讀器](https://github.com/chenshenyi/Zen)：Kobo 用 USB 接上、在 Kobo 上按「連線」之後使用。
 
-> 開發中：目前只有命令列版。書庫的自訂欄位、匯入書、安裝 Zen、Zen 的設定與視窗版接著做。
+> 開發中：目前只有命令列版。匯入書、安裝 Zen、Zen 的設定與視窗版接著做。
 
 ## 功能
 
 - **從 Kobo 搬移**（`migrate`）：Kobo 原廠書庫裡側載的 EPUB、PDF 複製到 Zen 的書庫，書名、作者、系列與書櫃寫成 Zen 的自訂欄位，
   然後把 Kobo 的書櫃標記刪除（`--keep-shelves` 不動書櫃）。原本的書檔不動；可以重跑，已搬過的書會略過。
+- **書庫**：自訂欄位（`fields`：新增、改名、刪除、改型別或單複數、顯示方式與順序）、
+  列出書（`books`）、改書的值（`set`）、移除書（`remove`，書檔移到電腦的 `~/zen-removed/`）。
+  沒有內建的書名、作者欄位，全部由你定義；Zen 依這些欄位顯示、排序、篩選。
 - **清理**（`clean`）：刪掉 macOS 在 Kobo 上留下的 `._*`、`.DS_Store`、Finder 垃圾桶與 Spotlight 索引，並停止索引。
 - **退出**（`eject`）：安全退出 Kobo。
 

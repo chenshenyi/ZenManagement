@@ -1,6 +1,6 @@
 # 命令列
 
-`zen-management <子命令> [--volume <掛載點>]`；`--volume` 預設 `/Volumes/KOBOeReader`。開發時用 `mise run zen -- <子命令>`。
+`zen-management <子命令> [--volume <掛載點>]`；`--volume` 預設 `/Volumes/KOBOeReader`，可以寫在任何位置。開發時用 `mise run zen -- <子命令>`。
 
 有副作用的子命令沒帶 `--apply` 只印出將執行的動作；帶了才執行，成功後才印「已…」。
 
@@ -32,6 +32,39 @@
 - `--apply`：檢查空間（要複製的大小＋16MB）→ 逐本複製（暫存檔 rename、比對雜湊）→ 寫書目（`zen::storage::write`）→
   把 Kobo 所有使用者書櫃與書櫃內容標記刪除（`write_database`）。複製或寫書目失敗時刪掉這次複製的檔；
   標記書櫃失敗時書已搬好，重跑只會再標記。`--keep-shelves` 不動 Kobo 的資料庫。
+
+## 書庫
+
+改的都是 Zen 的書目（`library.json`）：讀進來、在記憶體裡改、預覽；`--apply` 才經 `zen::storage::write` 寫回
+（比對讀取時的雜湊、備份到 `backups/catalog/`、寫後比對）。值或欄位轉不過去時整個不改（exit 3）。
+書的列表跟 Zen 的書庫頁一樣：書檔資料夾裡的 EPUB、PDF，書目裡有的帶各欄位的值；書被改名或搬資料夾時依識別碼對回書目。
+
+指定書（`set`、`remove`）：完全符合路徑（相對於 `books/`）或識別碼；否則路徑或書名包含這段字（不分大小寫）而且只有一本，
+符合多本時列出來、exit 2。
+
+### fields
+
+- `fields`：依順序列出欄位（型別、單一或可多個、怎麼顯示）與幾本書有值。
+- `fields add <名稱> [--number] [--multiple] [--show title|detail|none]`：名稱不能空白、不能重複。
+- `fields rename <舊> <新>`：每本書的值跟著換名稱。
+- `fields delete <名稱>`：每本書在這個欄位的值一起刪。
+- `fields change <名稱> [--type text|number] [--multiple|--single] [--show …] [--position N]`：
+  文字改數字時每個值都要是數字；改成單一值時每本書最多一個值；`--position` 從 1 開始。
+
+### books
+
+`books [--field <欄位> --value <值>]`：依書名（第一個「當書名」而且有值的欄位，沒有時用檔名）的自然順序列出，下一行是各欄位的值；
+書目還沒有的書寫「（書目還沒有這本）」。
+
+### set
+
+`set <書> <欄位> [值…] [--add|--remove]`：沒帶旗標是取代（不給值就是清空），`--add` 加上（已有的不重複）、`--remove` 拿掉。
+數字欄位只收數字；單一值的欄位最多一個值。書目還沒有這本時新增一筆（加入時間是現在）。
+
+### remove
+
+`remove <書>…`：書檔先複製到電腦的 `~/zen-removed/<日期>/books/<路徑>`（同名加「 (2)」）並比對，書目拿掉，最後刪 Kobo 上的檔與空了的資料夾。
+閱讀進度與筆跡（以識別碼命名）留在 Kobo 上，同一本書再加回來時還在。複製失敗時什麼都不動；書目寫不進去時 Kobo 上的書不動。
 
 ## clean：清理 macOS 的殘留
 

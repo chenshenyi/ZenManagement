@@ -2,6 +2,7 @@
 
 mod cli;
 mod device;
+mod library;
 mod maintenance;
 mod migrate;
 mod paths;

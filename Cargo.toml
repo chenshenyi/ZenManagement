@@ -36,6 +36,9 @@ hayro = "0.9.0"
 # PDF 最佳化：寫出每頁一張灰階圖的 PDF，圖用 zlib 壓縮
 pdf-writer = "0.15.0"
 miniz_oxide = "0.9.1"
+# 螢幕保護圖：讀 PNG、JPEG，轉成灰階、Sage 螢幕大小的 PNG（zen/screensaver）
+png = "0.18.0"
+zune-jpeg = "0.5.15"
 # 視窗。slint、slint-build 固定同一版、一起升級
 slint = "=1.19.0"
 # 視窗裡的「加入檔案…」（macOS 原生檔案對話框）

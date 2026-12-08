@@ -16,6 +16,7 @@ pub const PROGRAM_RELATIVE: &str = ".adds/zen";
 /// `NickelMenu` 的資料夾：沒有就是沒裝 `NickelMenu`
 pub const NICKEL_MENU_RELATIVE: &str = ".adds/nm";
 pub const BOOKS_DIR: &str = "books";
+pub const SCREENSAVER_DIR: &str = "screensaver";
 pub const CATALOG_FILE: &str = "library.json";
 pub const SETTINGS_FILE: &str = "settings.toml";
 pub const LOG_FILE: &str = "zen.log";
@@ -54,6 +55,11 @@ impl Layout {
 
     pub fn log(&self) -> PathBuf {
         self.state.join(LOG_FILE)
+    }
+
+    /// 螢幕保護圖（Zen 休眠時挑一張）
+    pub fn screensaver(&self) -> PathBuf {
+        self.data.join(SCREENSAVER_DIR)
     }
 
     pub fn program(&self) -> PathBuf {

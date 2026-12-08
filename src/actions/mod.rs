@@ -3,6 +3,7 @@
 
 pub mod import;
 pub mod library;
+pub mod screensaver;
 pub mod settings;
 
 use std::path::{Path, PathBuf};
@@ -120,6 +121,7 @@ pub fn locations(volume: &Path) -> Outcome<Vec<(&'static str, String)>> {
         ("Zen 的設定", layout.settings().display().to_string()),
         ("Zen 的書目", layout.catalog().display().to_string()),
         ("Zen 的書檔", layout.books.display().to_string()),
+        ("Zen 的螢幕保護圖", layout.screensaver().display().to_string()),
         ("Zen 的記錄檔", layout.log().display().to_string()),
         ("Zen 的程式", layout.program().display().to_string()),
     ])

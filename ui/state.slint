@@ -39,6 +39,13 @@ export struct SettingRow {
     is-default: bool,
 }
 
+// 一張螢幕保護圖：Kobo 上的檔名、大小與縮圖
+export struct PictureRow {
+    name: string,
+    detail: string,
+    image: image,
+}
+
 export struct InfoRow {
     label: string,
     value: string,
@@ -77,6 +84,9 @@ export global AppState {
     in-out property <int> import-encoding;
     in-out property <bool> import-traditional: true;
     in-out property <bool> import-optimize-pdf;
+
+    // 螢幕保護
+    in property <[PictureRow]> screensavers;
 
     // 設定
     in-out property <[SettingRow]> settings;
@@ -125,6 +135,9 @@ export global AppState {
     callback import-remove-file(int);
     callback import-clear();
     callback import-run();
+
+    callback screensaver-add();
+    callback screensaver-remove(string);
 
     callback settings-save();
     callback settings-revert();

@@ -1,0 +1,79 @@
+// 螢幕保護：Kobo 上 Zen 的螢幕保護圖（Zen 休眠時挑一張）；加入時轉成灰階、Sage 螢幕大小的 PNG，移除時移回電腦
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ActionButton, ButtonStyle, Caption, Card, EmptyState, SectionTitle } from "../widgets.slint";
+import { AppState } from "../state.slint";
+
+export component ScreensaverPage inherits VerticalLayout {
+    padding: Theme.page-padding;
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: space-between;
+        VerticalLayout {
+            spacing: 4px;
+            SectionTitle { text: "螢幕保護"; }
+            Caption { text: "Zen 每次休眠挑一張。加入的圖轉成灰階 PNG、等比例縮到 Sage 的螢幕大小；移除的移到電腦的 ~/zen-removed/。"; }
+        }
+        ActionButton {
+            text: "加入圖片…";
+            has-icon: true;
+            icon: @image-url("../icons/plus.svg");
+            enabled: AppState.connected;
+            y: (parent.height - self.height) / 2;
+            clicked => { AppState.screensaver-add(); }
+        }
+    }
+    Card {
+        vertical-stretch: 1;
+        if AppState.screensavers.length == 0: EmptyState {
+            icon: @image-url("../icons/image.svg");
+            title: AppState.connected ? "還沒有螢幕保護圖" : "Kobo 沒有連線";
+            message: AppState.connected ? "按「加入圖片…」選 PNG 或 JPEG；沒有圖時 Zen 休眠畫「Zen 休眠中」。" : "用 USB 接上 Kobo 後按「重新讀取」。";
+        }
+        ScrollView {
+            VerticalLayout {
+                padding: 8px;
+                spacing: 4px;
+                alignment: start;
+                for picture in AppState.screensavers: Rectangle {
+                    height: 112px;
+                    HorizontalLayout {
+                        padding: 6px;
+                        spacing: 14px;
+                        Rectangle {
+                            width: 75px;
+                            background: Theme.window;
+                            border-radius: Theme.radius-small;
+                            Image {
+                                source: picture.image;
+                                width: parent.width;
+                                height: parent.height;
+                                image-fit: contain;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: picture.name;
+                                color: Theme.text;
+                                font-size: Theme.font-body;
+                                overflow: elide;
+                            }
+                            Caption { text: picture.detail; }
+                        }
+                        ActionButton {
+                            text: "移除…";
+                            kind: ButtonStyle.danger;
+                            y: (parent.height - self.height) / 2;
+                            clicked => { AppState.screensaver-remove(picture.name); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

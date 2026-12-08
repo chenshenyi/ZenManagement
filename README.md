@@ -11,6 +11,7 @@
   沒有內建的書名、作者欄位，全部由你定義；Zen 依這些欄位顯示、排序、篩選。
 - **匯入書**（`import`）：EPUB、PDF（可選最佳化成 Sage 螢幕大小的灰階圖）、TXT（自動判斷編碼、簡轉繁、轉成 EPUB）直接放進 Zen 的書庫，
   可同時指定欄位值；不用退出重新連線。
+- **螢幕保護**（`screensaver`）：加入 PNG、JPEG 當 Zen 的休眠畫面（轉成灰階、Sage 螢幕大小的 PNG），移除的移到電腦的 `~/zen-removed/`。
 - **Zen 的設定**（`settings`）：字級、行高、留白、筆粗、重刷頻率、方向、前光、書庫排序與篩選；檢查範圍後才寫，不認得的鍵保留。
 - **安裝 Zen**（`install-zen`）：安裝或更新 Kobo 上的 Zen（要先裝好 NickelMenu，只支援 Kobo Sage）。
   .app 內建打包時的 Zen；命令列用 `--from <Zen repo>/target/zen-dist`。

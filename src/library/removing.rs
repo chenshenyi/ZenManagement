@@ -15,12 +15,17 @@ use crate::problem::{Outcome, Problem};
 const DATE_FORMAT: &str = "%Y-%m-%d";
 const BOOKS_DIR: &str = "books";
 
-/// 電腦上放移除的書的資料夾
-pub fn removed_books_dir(local: &Local) -> PathBuf {
+/// 電腦上放從 Kobo 移除的東西的資料夾：`~/zen-removed/<今天>/<child>/`
+pub fn removed_dir(local: &Local, child: &str) -> PathBuf {
     local
         .removed
         .join(Timestamp::now().to_zoned_datetime(TimeZone::system()).strftime(DATE_FORMAT).to_string())
-        .join(BOOKS_DIR)
+        .join(child)
+}
+
+/// 電腦上放移除的書的資料夾
+pub fn removed_books_dir(local: &Local) -> PathBuf {
+    removed_dir(local, BOOKS_DIR)
 }
 
 /// 預覽與完成都用的說明
@@ -31,7 +36,7 @@ pub fn lines(books: &[Listed], directory: &Path) -> Vec<String> {
 }
 
 /// 同名時加「 (2)」
-fn free_path(directory: &Path, relative: &str) -> PathBuf {
+pub fn free_path(directory: &Path, relative: &str) -> PathBuf {
     let wanted = relative.split('/').fold(directory.to_path_buf(), |path, part| path.join(part));
     if !wanted.exists() {
         return wanted;
@@ -45,7 +50,8 @@ fn free_path(directory: &Path, relative: &str) -> PathBuf {
         .unwrap_or(wanted)
 }
 
-fn copy_out(source: &Path, target: &Path) -> Result<(), String> {
+/// 複製到電腦並比對雜湊
+pub fn copy_out(source: &Path, target: &Path) -> Result<(), String> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|error| format!("建不了 {}：{error}", parent.display()))?;
     }

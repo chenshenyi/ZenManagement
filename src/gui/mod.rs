@@ -16,7 +16,7 @@ use slint::{ComponentHandle as _, SharedString, Timer, TimerMode};
 
 use crate::device::layout::DEFAULT_VOLUME;
 use crate::problem::{Outcome, Problem};
-use pages::{fields, import, kobo, library, settings};
+use pages::{fields, import, kobo, library, screensaver, settings};
 use shell::Gui;
 use ui::{AppState, AppWindow, DialogKind};
 
@@ -64,6 +64,8 @@ fn connect_others(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_import_remove_file, |gui, index: i32| import::remove_file(&gui, index));
     on!(gui, globals, on_import_clear, |gui| import::clear(&gui));
     on!(gui, globals, on_import_run, |gui| import::run(&gui));
+    on!(gui, globals, on_screensaver_add, |gui| screensaver::add(&gui));
+    on!(gui, globals, on_screensaver_remove, |gui, name: SharedString| screensaver::remove(&gui, &name));
     on!(gui, globals, on_settings_save, |gui| settings::save(&gui));
     on!(gui, globals, on_settings_revert, |gui| settings::load(&gui));
     on!(gui, globals, on_setting_reset, |gui, key: SharedString| settings::reset(&gui, &key));

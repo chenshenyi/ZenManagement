@@ -90,6 +90,17 @@
 - 每頁的 `/KoboManagementSource`：`/Page`（原檔的頁碼，從 0 起算）、`/Box [x0 y0 x1 y1]`（原頁的顯示座標，點，左上為原點、向下為正，
   已套用 `/Rotate` 與 `CropBox`）。輸出頁的 `MediaBox` 是 `[0 0 寬 高]`，所以輸出頁的 (u, v) 對到原頁的 (x0 + u, y0 + v)。
 
+## screensaver：螢幕保護圖
+
+`screensaver`（列出）、`screensaver add <圖>… [--apply]`、`screensaver remove <Kobo 上的檔名>… [--apply]`
+
+- 圖放在 Kobo 上 Zen 的 `.local/share/zen/screensaver/`；Zen 每次休眠依時間挑一張、等比例放進畫面，沒有圖時畫「Zen 休眠中」。
+  列出時跟 Zen 一樣只算 PNG、JPEG，以「.」開頭的（macOS 的 `._` 檔）略過。
+- `add`：只收 `.png`、`.jpg`、`.jpeg`（內容看檔頭）。每張在電腦上轉好：灰階（透明的部分貼在白底）、比 1440×1920 大的等比例縮小（每格取平均）、
+  寫成 8 位元灰階 PNG，檔名是原本的檔名換成 `.png`，已有同名時加「 (2)」，不覆蓋。全部轉好、空間夠（要複製的大小＋16MB）才複製；
+  複製經暫存檔 rename 並比對，任何一張失敗就刪掉這次複製的，什麼都不留。有讀不了的圖時整批不做。
+- `remove`：先複製到電腦的 `~/zen-removed/<日期>/screensaver/`（同名加「 (2)」）並比對，全部成功才刪 Kobo 上的檔。
+
 ## settings：Zen 的設定
 
 改的是 Kobo 上的 `.config/zen/settings.toml`（Zen 自己也寫這個檔；USB 連線時 Zen 沒在跑，兩邊不會同時寫）。

@@ -1,16 +1,17 @@
-// 主視窗：左邊導覽列（書庫、欄位、匯入、設定、Kobo）與 Kobo 的連線狀態，右邊是各頁；對話框蓋在最上面。
+// 主視窗：左邊導覽列（書庫、欄位、匯入、螢幕保護、設定、Kobo）與 Kobo 的連線狀態，右邊是各頁；對話框蓋在最上面。
 
 import { Theme } from "theme.slint";
 import { ActionButton, ButtonStyle, Caption, Icon } from "widgets.slint";
-import { AppState, BookRow, DialogKind, FieldRow, InfoRow, SettingRow, ValueRow } from "state.slint";
+import { AppState, BookRow, DialogKind, FieldRow, InfoRow, PictureRow, SettingRow, ValueRow } from "state.slint";
 import { Dialog } from "dialog.slint";
 import { LibraryPage } from "pages/library.slint";
 import { FieldsPage } from "pages/fields.slint";
 import { ImportPage } from "pages/import.slint";
+import { ScreensaverPage } from "pages/screensaver.slint";
 import { SettingsPage } from "pages/settings.slint";
 import { KoboPage } from "pages/kobo.slint";
 
-export { AppState, BookRow, DialogKind, FieldRow, InfoRow, SettingRow, ValueRow }
+export { AppState, BookRow, DialogKind, FieldRow, InfoRow, PictureRow, SettingRow, ValueRow }
 
 component NavItem inherits Rectangle {
     in property <string> text;
@@ -86,14 +87,19 @@ export component AppWindow inherits Window {
                     index: 2;
                 }
                 NavItem {
+                    text: "螢幕保護";
+                    icon: @image-url("icons/image.svg");
+                    index: 3;
+                }
+                NavItem {
                     text: "Zen 設定";
                     icon: @image-url("icons/sliders.svg");
-                    index: 3;
+                    index: 4;
                 }
                 NavItem {
                     text: "Kobo";
                     icon: @image-url("icons/device.svg");
-                    index: 4;
+                    index: 5;
                 }
                 Rectangle { vertical-stretch: 1; }
                 HorizontalLayout {
@@ -132,8 +138,9 @@ export component AppWindow inherits Window {
             if AppState.page == 0: LibraryPage { }
             if AppState.page == 1: FieldsPage { }
             if AppState.page == 2: ImportPage { }
-            if AppState.page == 3: SettingsPage { }
-            if AppState.page == 4: KoboPage { }
+            if AppState.page == 3: ScreensaverPage { }
+            if AppState.page == 4: SettingsPage { }
+            if AppState.page == 5: KoboPage { }
         }
     }
     if AppState.dialog != DialogKind.none: Dialog {

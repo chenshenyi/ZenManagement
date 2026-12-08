@@ -5,6 +5,7 @@
 
 mod import;
 mod library;
+mod screensaver;
 mod settings;
 
 use std::path::{Path, PathBuf};
@@ -63,6 +64,8 @@ enum Command {
     Set(library::SetArgs),
     /// 從 Zen 書庫移除書：書檔移到電腦的 ~/zen-removed/<日期>/books/（預設只預覽）
     Remove(library::RemoveArgs),
+    /// 列出、加入或移除 Zen 的螢幕保護圖（沒有子命令時列出）
+    Screensaver(screensaver::ScreensaverArgs),
     /// 列出或修改 Zen 的設定（沒有子命令時列出）
     Settings(settings::SettingsArgs),
     /// 安裝或更新 Kobo 上的 Zen（.adds/zen 與 `NickelMenu` 的選單項目；預設只預覽）
@@ -129,6 +132,7 @@ pub fn run(cli: &Cli) -> Outcome {
         Command::Books(args) => library::books(args),
         Command::Set(args) => library::set_values(args),
         Command::Remove(args) => library::remove_books(args),
+        Command::Screensaver(args) => screensaver::run(args),
         Command::Settings(args) => settings::run(args),
         Command::InstallZen { volume, from, apply } => {
             print_report(actions::install_zen(&volume.volume, &actions::zen_dist(from.as_deref())?, *apply))

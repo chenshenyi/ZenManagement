@@ -10,17 +10,15 @@ pub mod report;
 #[cfg(test)]
 mod tests;
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 
-use crate::device::database::{digest, remove_if_exists, replace_with};
 use crate::device::layout::{database_path, disk_usage};
 use crate::device::report::format_size;
 use crate::paths::Local;
 use crate::problem::{Outcome, Problem};
-use crate::zen::books::existing;
+use crate::zen::books::{copy_in, existing, remove_copies};
 use crate::zen::catalog::Catalog;
 use crate::zen::layout::Layout;
 use kobo::KoboLibrary;
@@ -84,7 +82,7 @@ fn copy_all(layout: &Layout, plan: &Plan) -> Outcome<Vec<PathBuf>> {
     let mut copied: Vec<PathBuf> = Vec::new();
     for copy in &plan.copies {
         let target = layout.book(&copy.target);
-        if let Err(reason) = copy_one(&copy.source, &target) {
+        if let Err(reason) = copy_in(&copy.source, &target) {
             remove_copies(&copied);
             return Err(Problem::Fatal(format!(
                 "複製 {} 失敗：{reason}\n這次複製的書檔已刪掉，Zen 書目與 Kobo 的資料庫沒有變更。",
@@ -94,26 +92,4 @@ fn copy_all(layout: &Layout, plan: &Plan) -> Outcome<Vec<PathBuf>> {
         copied.push(target);
     }
     Ok(copied)
-}
-
-fn copy_one(source: &Path, target: &Path) -> Result<(), String> {
-    if target.exists() {
-        return Err(format!("{} 已經有檔案", target.display()));
-    }
-    if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent).map_err(|error| format!("建不了 {}：{error}", parent.display()))?;
-    }
-    replace_with(source, target, || Ok(()))?;
-    let same = digest(source).and_then(|expected| digest(target).map(|written| written == expected));
-    if same.is_ok_and(|same| same) {
-        return Ok(());
-    }
-    remove_if_exists(target).unwrap_or_default();
-    Err("複製後的內容跟原檔不同".to_owned())
-}
-
-fn remove_copies(copied: &[PathBuf]) {
-    for path in copied {
-        remove_if_exists(path).unwrap_or_default();
-    }
 }

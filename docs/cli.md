@@ -66,6 +66,26 @@
 `remove <書>…`：書檔先複製到電腦的 `~/zen-removed/<日期>/books/<路徑>`（同名加「 (2)」）並比對，書目拿掉，最後刪 Kobo 上的檔與空了的資料夾。
 閱讀進度與筆跡（以識別碼命名）留在 Kobo 上，同一本書再加回來時還在。複製失敗時什麼都不動；書目寫不進去時 Kobo 上的書不動。
 
+## import：匯入書
+
+`import <檔案>… [--folder <資料夾>] [--value 欄位=值]… [--encoding auto|utf-8-sig|gb18030|big5] [--keep-simplified] [--optimize-pdf] [--apply]`
+
+- 收 EPUB、PDF、TXT；其他副檔名拒絕。書放到 Zen 的 `books/<資料夾>/`（`--folder` 以「/」分隔，不能有 `..` 或隱藏資料夾），同名時加「 (2)」。
+- EPUB 原樣複製。PDF 加 `--optimize-pdf` 時裁白邊、每頁畫成 Sage 螢幕大小的 4 位元灰階圖（已最佳化過的不再做）；格式見下面的「PDF 最佳化」。
+- TXT 不論原始編碼先轉成不帶 BOM 的 UTF-8（`--encoding auto` 依常用字判斷），預設用 OpenCC（s2twp）簡轉繁（內文、檔名與書名一起轉，
+  `--keep-simplified` 不轉），再用 kaf-cli 轉成 EPUB。作者不寫進 EPUB（交給自訂欄位）。要轉 TXT 時找不到 kaf-cli（簡轉繁時還有 opencc）就拒絕。
+- `--value 欄位=值` 可重複，每本書都寫；欄位要先存在，值照 `set` 的規則檢查（數字、單一值），不合就整批不做。
+- 書目裡已有同一識別碼（內容相同）的書略過。複製前檢查空間；書檔以暫存檔換上並比對，全部複製完才寫書目，書目寫不進去時把剛複製的書刪掉。
+- 書檔與書目同一次寫好，Zen 下次開書庫就看得到，不用退出、重新連線。
+
+### PDF 最佳化
+
+每頁一張 4 位元灰階圖（FlateDecode）。名稱沿用舊版，讓以前最佳化過的檔也認得；改格式要升 `/Version`。
+
+- 目錄（Catalog）的 `/KoboManagement`：`/Version 1`、`/SourceSHA256`（原檔的 SHA-256，十六進位小寫）、`/SourcePages`（原檔頁數）。
+- 每頁的 `/KoboManagementSource`：`/Page`（原檔的頁碼，從 0 起算）、`/Box [x0 y0 x1 y1]`（原頁的顯示座標，點，左上為原點、向下為正，
+  已套用 `/Rotate` 與 `CropBox`）。輸出頁的 `MediaBox` 是 `[0 0 寬 高]`，所以輸出頁的 (u, v) 對到原頁的 (x0 + u, y0 + v)。
+
 ## settings：Zen 的設定
 
 改的是 Kobo 上的 `.config/zen/settings.toml`（Zen 自己也寫這個檔；USB 連線時 Zen 沒在跑，兩邊不會同時寫）。

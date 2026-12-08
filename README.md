@@ -2,7 +2,7 @@
 
 在 Mac 上管理 Kobo 上的 [Zen 閱讀器](https://github.com/chenshenyi/Zen)：Kobo 用 USB 接上、在 Kobo 上按「連線」之後使用。
 
-> 開發中：目前只有命令列版。匯入書與視窗版接著做。
+> 開發中：目前只有命令列版，視窗版接著做。
 
 ## 功能
 
@@ -11,6 +11,8 @@
 - **書庫**：自訂欄位（`fields`：新增、改名、刪除、改型別或單複數、顯示方式與順序）、
   列出書（`books`）、改書的值（`set`）、移除書（`remove`，書檔移到電腦的 `~/zen-removed/`）。
   沒有內建的書名、作者欄位，全部由你定義；Zen 依這些欄位顯示、排序、篩選。
+- **匯入書**（`import`）：EPUB、PDF（可選最佳化成 Sage 螢幕大小的灰階圖）、TXT（自動判斷編碼、簡轉繁、轉成 EPUB）直接放進 Zen 的書庫，
+  可同時指定欄位值；不用退出重新連線。
 - **Zen 的設定**（`settings`）：字級、行高、留白、筆粗、重刷頻率、方向、前光、書庫排序與篩選；檢查範圍後才寫，不認得的鍵保留。
 - **安裝 Zen**（`install-zen`）：安裝或更新 Kobo 上的 Zen（要先裝好 NickelMenu，只支援 Kobo Sage）。
   .app 內建打包時的 Zen；命令列用 `--from <Zen repo>/target/zen-dist`。
@@ -40,6 +42,7 @@ mise run zen -- eject
 
 ## 已知限制
 
-- Zen 只讀 EPUB 與 PDF；其他格式（CBZ、TXT…）搬移時略過，TXT 之後由匯入轉成 EPUB。
+- Zen 只讀 EPUB 與 PDF；其他格式（CBZ、TXT…）搬移時略過，TXT 用 `import` 轉成 EPUB。
+- 匯入 TXT 要裝 kaf-cli 與 OpenCC（`mise install` 會裝）。
 - 書城買的書（有 DRM）不搬。
 - Kobo 的書櫃標記刪除後，Kobo 連上網路時會把刪除同步到 Kobo 帳號。

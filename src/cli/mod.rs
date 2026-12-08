@@ -3,6 +3,7 @@
 //! 每個子命令都接受 --volume（預設 /Volumes/KOBOeReader）。有副作用的子命令沒帶 --apply 只印出將執行的動作。
 //! exit code：0 成功；1 無法完成；2 參數有誤；3 拒絕（Kobo 沒有變更）；4 寫入失敗、已從備份還原；5 寫入失敗且還原失敗。
 
+mod import;
 mod library;
 mod settings;
 
@@ -57,6 +58,8 @@ enum Command {
         #[arg(long)]
         apply: bool,
     },
+    /// 把電腦上的 EPUB、PDF、txt 匯入 Zen 的書庫，可同時寫欄位值（預設只預覽）
+    Import(import::ImportArgs),
     /// 列出或修改 Zen 書庫的自訂欄位（沒有子命令時列出）
     Fields(library::FieldsArgs),
     /// 列出 Zen 書庫裡的書與各欄位的值
@@ -110,6 +113,7 @@ pub fn print_lines(lines: &[String]) {
 pub fn run(cli: &Cli) -> Outcome {
     match &cli.command {
         Command::Migrate { volume, keep_shelves, apply } => migrate(&volume.volume, !keep_shelves, *apply),
+        Command::Import(args) => import::run(args),
         Command::Fields(args) => library::fields(args),
         Command::Books(args) => library::books(args),
         Command::Set(args) => library::set_values(args),

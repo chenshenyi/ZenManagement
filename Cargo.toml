@@ -27,6 +27,15 @@ sha2 = "0.11.1"
 # 書目（library.json）與本機設定
 serde_json = "1.0.154"
 serde = { version = "1.0.229", features = ["derive"] }
+# txt 的 GB18030／Big5 解碼
+encoding_rs = "0.8.44"
+# 執行時在 PATH、Homebrew 與 mise 的位置找 opencc、kaf-cli
+which = "8.0.6"
+# PDF 最佳化（import/pdf）：純 Rust 的 PDF 點陣化，不用另外裝 MuPDF 等工具
+hayro = "0.9.0"
+# PDF 最佳化：寫出每頁一張灰階圖的 PDF，圖用 zlib 壓縮
+pdf-writer = "0.15.0"
+miniz_oxide = "0.9.1"
 # Zen 的設定檔（settings.toml）：保留不認得的鍵
 toml = "1.2.3"
 # 中文依 zh-TW 慣例（筆畫）排序：ICU4X 的排序規則（純 Rust、資料編進執行檔）

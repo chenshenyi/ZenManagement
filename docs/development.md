@@ -26,6 +26,7 @@
 | `migrate/` | 從 Kobo 搬移：讀 Kobo 資料庫（`kobo`）、算計畫（`plan`）、文字（`report`）、執行（`mod.rs`） |
 | `zen/` | Zen 在 Kobo 上的位置（`layout`）、識別碼（`identity`）、書目（`catalog`）、書檔資料夾（`books`）、保護的寫入（`storage`）、安裝（`install`）、設定（`settings`） |
 | `device/` | Kobo 磁碟：路徑、資料庫的寫入流程（`database/`）、唯讀查詢（`sqlite`）、退出（`eject`） |
+| `import/` | 匯入書：計畫與執行（`mod.rs`）、文字轉檔與外部工具（`converters`、`tools`）、PDF 最佳化（`pdf/`） |
 | `maintenance/` | 清理 macOS 的殘留 |
 | `paths/` | 電腦上的位置（XDG） |
 | `problem.rs` | 錯誤與結束碼 |

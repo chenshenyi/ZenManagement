@@ -1,0 +1,47 @@
+//! Zen 設定的動作：改值、回到預設。
+
+use std::path::Path;
+
+use super::{Report, finish, require_kobo};
+use crate::paths::Local;
+use crate::problem::{Outcome, Problem};
+use crate::zen::layout::Layout;
+use crate::zen::settings::{Settings, key, parse, shown};
+
+/// 讀 Kobo 上的 Zen 設定
+pub fn open(volume: &Path) -> Outcome<(Layout, Settings)> {
+    require_kobo(volume)?;
+    let layout = Layout::of(volume);
+    let settings = Settings::load(&layout)?;
+    Ok((layout, settings))
+}
+
+/// 一次改多個設定：`changes` 是 (鍵, 值)，值是 `None` 時回到預設
+pub fn change(volume: &Path, changes: &[(String, Option<String>)], apply: bool) -> Outcome<Report> {
+    let (layout, mut settings) = open(volume)?;
+    let mut lines = Vec::new();
+    for (name, raw) in changes {
+        let key = key(name.trim()).map_err(Problem::Usage)?;
+        let before = settings.get(key.name).map_or_else(|| format!("（預設 {}）", key.default_shown()), shown);
+        match raw {
+            Some(raw) => {
+                let value = parse(key, raw).map_err(Problem::Usage)?;
+                lines.push(format!("{} {before} → {}", key.name, shown(&value)));
+                settings.set(key.name, value);
+            }
+            None => {
+                if settings.reset(key.name) {
+                    lines.push(format!("{} {before} → （預設 {}）", key.name, key.default_shown()));
+                }
+            }
+        }
+    }
+    if lines.is_empty() {
+        return Err(Problem::Refused("這些設定本來就是預設值；沒有變更。".to_owned()));
+    }
+    if !apply {
+        return Ok(Report::preview(lines));
+    }
+    let backup = settings.store(&layout, &Local::from_environment()?)?;
+    Ok(finish(lines, "Zen 的設定已更新（下次啟動 Zen 時生效）。", backup.as_deref(), "設定"))
+}

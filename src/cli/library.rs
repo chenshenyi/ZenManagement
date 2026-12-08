@@ -4,15 +4,14 @@ use std::path::Path;
 
 use clap::{Args, Subcommand, ValueEnum};
 
-use super::{APPLY_HINT, Volume, print_lines};
-use crate::device::database::EJECT_NOTICE;
-use crate::library::fields::{self, Change, describe};
-use crate::library::removing::{lines as removal_lines, remove, removed_books_dir};
-use crate::library::values::{Mode, set};
+use super::{Volume, print_lines, print_report};
+use crate::actions;
+use crate::actions::library::{Edit, edit};
+use crate::library::fields::{Change, describe};
+use crate::library::values::Mode;
 use crate::library::{Listed, Session};
-use crate::paths::{Local, display};
 use crate::problem::{Outcome, Problem};
-use crate::zen::catalog::{Catalog, Field, FieldType, Show};
+use crate::zen::catalog::{Field, FieldType, Show};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum TypeChoice {
@@ -154,49 +153,26 @@ pub struct RemoveArgs {
     apply: Apply,
 }
 
-/// 讀書庫、在記憶體裡改、預覽或寫回；預覽與執行印同樣的說明
-fn edit(
-    volume: &Path,
-    apply: bool,
-    change: impl FnOnce(&Session, &mut Catalog) -> Result<Vec<String>, String>,
-) -> Outcome {
-    let session = Session::open(volume)?;
-    let mut catalog = session.catalog.clone();
-    let mut lines =
-        change(&session, &mut catalog).map_err(|reason| Problem::Refused(format!("{reason}；沒有變更。")))?;
-    if !apply {
-        lines.push(APPLY_HINT.to_owned());
-        print_lines(&lines);
-        return Ok(());
-    }
-    let backup = session.save(&catalog, &Local::from_environment()?)?;
-    lines.push("書目已更新。".to_owned());
-    lines.extend(backup.map(|backup| format!("已備份書目 → {}", display(&backup))));
-    lines.push(EJECT_NOTICE.to_owned());
-    print_lines(&lines);
-    Ok(())
-}
-
 pub fn fields(args: &FieldsArgs) -> Outcome {
     let volume = args.volume.volume.as_path();
     match &args.action {
         None => list_fields(volume),
-        Some(FieldAction::Add { name, number, multiple, show, apply }) => edit(volume, apply.apply, |_, catalog| {
+        Some(FieldAction::Add { name, number, multiple, show, apply }) => {
             let kind = if *number { FieldType::Number } else { FieldType::Text };
             let field = Field { name: name.clone(), kind, multiple: *multiple, show: (*show).into() };
-            fields::add(catalog, field).map(|line| vec![line])
-        }),
+            print_report(edit(volume, &Edit::AddField(field), apply.apply))
+        }
         Some(FieldAction::Rename { from, to, apply }) => {
-            edit(volume, apply.apply, |_, catalog| fields::rename(catalog, from, to).map(|line| vec![line]))
+            print_report(edit(volume, &Edit::RenameField { from: from.clone(), to: to.clone() }, apply.apply))
         }
         Some(FieldAction::Delete { name, apply }) => {
-            edit(volume, apply.apply, |_, catalog| fields::delete(catalog, name).map(|line| vec![line]))
+            print_report(edit(volume, &Edit::DeleteField(name.clone()), apply.apply))
         }
         Some(FieldAction::Change { name, kind, multiple, single, show, position, apply }) => {
             let multiple = if *multiple { Some(true) } else { single.then_some(false) };
             let change =
                 Change { kind: kind.map(Into::into), multiple, show: show.map(Into::into), position: *position };
-            edit(volume, apply.apply, |_, catalog| fields::change(catalog, name, change))
+            print_report(edit(volume, &Edit::ChangeField { name: name.clone(), change }, apply.apply))
         }
     }
 }
@@ -271,38 +247,14 @@ pub fn set_values(args: &SetArgs) -> Outcome {
     if mode != Mode::Replace && args.values.is_empty() {
         return Err(Problem::Usage("--add、--remove 要給至少一個值".to_owned()));
     }
-    let session = Session::open(&args.volume.volume)?;
-    let book = session.find(&args.book)?;
-    edit(&args.volume.volume, args.apply.apply, |_, catalog| {
-        let index = Session::entry_index(catalog, &book);
-        set(catalog, index, &args.field, mode, &args.values).map(|line| vec![line])
-    })
+    let values = vec![(args.field.clone(), args.values.clone())];
+    print_report(edit(
+        &args.volume.volume,
+        &Edit::SetValues { book: args.book.clone(), mode, values },
+        args.apply.apply,
+    ))
 }
 
 pub fn remove_books(args: &RemoveArgs) -> Outcome {
-    let session = Session::open(&args.volume.volume)?;
-    let mut books: Vec<Listed> = Vec::new();
-    for query in &args.books {
-        let book = session.find(query)?;
-        if books.iter().all(|chosen| chosen.id != book.id) {
-            books.push(book);
-        }
-    }
-    let local = Local::from_environment()?;
-    let directory = removed_books_dir(&local);
-    let mut lines = removal_lines(&books, &directory);
-    if !args.apply.apply {
-        lines.push(APPLY_HINT.to_owned());
-        print_lines(&lines);
-        return Ok(());
-    }
-    let failed = remove(&session, &books, &local, &directory)?;
-    lines.push(format!("已移除 {} 本。", books.len() - failed.len()));
-    if !failed.is_empty() {
-        lines.push("這些已從書目拿掉，但 Kobo 上的檔刪不掉（Zen 會當成沒有資料的書列出）：".to_owned());
-        lines.extend(failed.iter().map(|line| format!("  {line}")));
-    }
-    lines.push(EJECT_NOTICE.to_owned());
-    print_lines(&lines);
-    Ok(())
+    print_report(actions::library::remove_books(&args.volume.volume, &args.books, args.apply.apply))
 }

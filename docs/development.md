@@ -21,6 +21,7 @@
 
 | 模組 | 內容 |
 |---|---|
+| `actions/` | 命令列與視窗共用的動作：同一個函式預覽、再執行，回傳要顯示的文字 |
 | `cli/` | 參數解析與輸出 |
 | `library/` | 書庫：列出與找書（`mod.rs` 的 `Session`）、欄位（`fields`）、值（`values`）、移除（`removing`） |
 | `migrate/` | 從 Kobo 搬移：讀 Kobo 資料庫（`kobo`）、算計畫（`plan`）、文字（`report`）、執行（`mod.rs`） |

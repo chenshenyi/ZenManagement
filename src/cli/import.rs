@@ -5,12 +5,10 @@ use std::path::PathBuf;
 use clap::Args;
 
 use super::library::Apply;
-use super::{APPLY_HINT, Volume, print_lines};
-use crate::device::database::EJECT_NOTICE;
+use super::{Volume, print_report};
+use crate::actions::import::import;
+use crate::import::Options;
 use crate::import::converters::TextEncoding;
-use crate::import::{Options, apply, lines, plan};
-use crate::library::Session;
-use crate::paths::Local;
 use crate::problem::{Outcome, Problem};
 
 #[derive(Debug, Args)]
@@ -59,21 +57,5 @@ pub fn run(args: &ImportArgs) -> Outcome {
         folder: args.folder.clone(),
         values,
     };
-    let session = Session::open(&args.volume.volume)?;
-    let items = plan(&session, &args.files, &options)?;
-    let mut output = lines(&items, &options);
-    if !args.apply.apply {
-        output.push(APPLY_HINT.to_owned());
-        print_lines(&output);
-        return Ok(());
-    }
-    let skipped = apply(&session, &items, &options, &Local::from_environment()?)?;
-    output.push(format!("已匯入 {} 本，書目已更新（Zen 直接看得到，不用重新連線）。", items.len() - skipped.len()));
-    if !skipped.is_empty() {
-        output.push("略過：".to_owned());
-        output.extend(skipped.iter().map(|line| format!("  {line}")));
-    }
-    output.push(EJECT_NOTICE.to_owned());
-    print_lines(&output);
-    Ok(())
+    print_report(import(&args.volume.volume, &args.files, &options, args.apply.apply))
 }

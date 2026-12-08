@@ -1,0 +1,135 @@
+//! 命令列與視窗共用的動作：同一個函式先預覽（`apply` 是 false）、確認後再執行一次（`apply` 是 true），
+//! 回傳要顯示的文字。命令列印出來，視窗放進確認與結果的對話框；兩邊不各寫一份邏輯。
+
+pub mod import;
+pub mod library;
+pub mod settings;
+
+use std::path::{Path, PathBuf};
+
+use crate::device::database::EJECT_NOTICE;
+use crate::device::eject::{EJECTED_NOTICE, eject, interrupted_leftovers, interrupted_lines};
+use crate::maintenance::{apply_clean, clean_plan_lines, plan_clean};
+use crate::migrate::report::{done_lines, preview_lines};
+use crate::migrate::{apply as apply_migration, preview as preview_migration};
+use crate::paths::{Kind, Local, app_dir, display};
+use crate::problem::{Outcome, Problem};
+use crate::zen::install;
+use crate::zen::layout::Layout;
+
+const KOBO_FOLDER: &str = ".kobo";
+
+/// 動作的結果：預覽時 `pending` 表示有東西可以執行（命令列加上「加上 --apply 執行」，視窗才顯示確認鈕）
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Report {
+    pub lines: Vec<String>,
+    pub pending: bool,
+}
+
+impl Report {
+    pub const fn preview(lines: Vec<String>) -> Self {
+        Self { lines, pending: true }
+    }
+
+    pub const fn done(lines: Vec<String>) -> Self {
+        Self { lines, pending: false }
+    }
+}
+
+/// Kobo 有沒有掛載
+pub fn require_kobo(volume: &Path) -> Outcome {
+    if volume.join(KOBO_FOLDER).is_dir() {
+        Ok(())
+    } else {
+        Err(Problem::Fatal(format!("找不到 Kobo（{}），請確認已用 USB 連線並掛載。", volume.display())))
+    }
+}
+
+/// 從 Kobo 原廠書庫搬到 Zen
+pub fn migrate(volume: &Path, delete_shelves: bool, apply: bool) -> Outcome<Report> {
+    let (plan, seen) = preview_migration(volume)?;
+    let mut lines = preview_lines(&plan, delete_shelves);
+    if !apply {
+        let pending = plan.has_books() || (delete_shelves && !plan.shelves.is_empty());
+        return Ok(Report { lines, pending });
+    }
+    let done = apply_migration(volume, &plan, seen.as_deref(), &Local::from_environment()?, delete_shelves)?;
+    lines.push(String::new());
+    lines.extend(done_lines(&done));
+    Ok(Report::done(lines))
+}
+
+/// 找 Zen 的發佈檔：指定的、或 .app 內建的
+pub fn zen_dist(from: Option<&Path>) -> Outcome<PathBuf> {
+    from.map(Path::to_path_buf).or_else(install::bundled_dist).ok_or_else(|| {
+        Problem::Usage(
+            "找不到 Zen 的發佈檔：用 --from 指定（在 Zen repo 跑 mise run build 產生 target/zen-dist）。".to_owned(),
+        )
+    })
+}
+
+/// 安裝或更新 Kobo 上的 Zen
+pub fn install_zen(volume: &Path, dist: &Path, apply: bool) -> Outcome<Report> {
+    let plan = install::plan(volume, dist)?;
+    let mut lines = install::lines(&plan);
+    if plan.is_current() || !apply {
+        return Ok(Report { lines, pending: !plan.is_current() });
+    }
+    let count = install::apply(volume, &plan)?;
+    lines.push(format!("已安裝 {count} 個檔。退出 Kobo、拔掉 USB 後，從 NickelMenu 的「Zen」啟動。"));
+    Ok(Report::done(lines))
+}
+
+/// 清理 macOS 的殘留；中途失敗時已完成的步驟接在錯誤訊息後面
+pub fn clean(volume: &Path, apply: bool) -> Outcome<Report> {
+    require_kobo(volume)?;
+    let plan = plan_clean(volume);
+    let mut lines = clean_plan_lines(volume, &plan, apply);
+    if !apply {
+        return Ok(Report::preview(lines));
+    }
+    let mut messages = Vec::new();
+    match apply_clean(volume, &plan, &mut |line| messages.push(line)) {
+        Ok(()) => {
+            lines.extend(messages);
+            Ok(Report::done(lines))
+        }
+        Err(problem) if messages.is_empty() => Err(problem),
+        Err(problem) => Err(problem.with_note(&messages.join("\n"))),
+    }
+}
+
+/// 退出前的檢查：上次寫入中斷留下的檔（`None` 是沒有）
+pub fn eject_warning(volume: &Path) -> Option<Vec<String>> {
+    let leftovers = interrupted_leftovers(volume);
+    (!leftovers.is_empty()).then(|| interrupted_lines(volume, &leftovers))
+}
+
+/// 退出 Kobo
+pub fn eject_kobo(volume: &Path) -> Outcome<Report> {
+    Ok(Report::done(vec![eject(volume)?, EJECTED_NOTICE.to_owned()]))
+}
+
+/// 電腦與 Kobo 上的檔案位置：(說明, 路徑)
+pub fn locations(volume: &Path) -> Outcome<Vec<(&'static str, String)>> {
+    let local = Local::from_environment()?;
+    let layout = Layout::of(volume);
+    Ok(vec![
+        ("備份", display(&local.backups)),
+        ("移除的檔案", display(&local.removed)),
+        ("視窗設定", display(&app_dir(Kind::Config)?)),
+        ("Zen 的設定", layout.settings().display().to_string()),
+        ("Zen 的書目", layout.catalog().display().to_string()),
+        ("Zen 的書檔", layout.books.display().to_string()),
+        ("Zen 的記錄檔", layout.log().display().to_string()),
+        ("Zen 的程式", layout.program().display().to_string()),
+    ])
+}
+
+/// 寫入書目或設定後的結尾：已更新、備份位置、退出提醒
+fn finish(mut lines: Vec<String>, done: &str, backup: Option<&Path>, what: &str) -> Report {
+    lines.push(done.to_owned());
+    lines.extend(backup.map(|backup| format!("已備份{what} → {}", display(backup))));
+    lines.push(EJECT_NOTICE.to_owned());
+    Report::done(lines)
+}

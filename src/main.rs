@@ -1,5 +1,6 @@
 //! Zen Management：在 Mac 上管理 Kobo 上的 Zen 閱讀器。
 
+mod actions;
 mod cli;
 mod device;
 mod import;

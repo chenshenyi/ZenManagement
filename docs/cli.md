@@ -66,6 +66,17 @@
 `remove <書>…`：書檔先複製到電腦的 `~/zen-removed/<日期>/books/<路徑>`（同名加「 (2)」）並比對，書目拿掉，最後刪 Kobo 上的檔與空了的資料夾。
 閱讀進度與筆跡（以識別碼命名）留在 Kobo 上，同一本書再加回來時還在。複製失敗時什麼都不動；書目寫不進去時 Kobo 上的書不動。
 
+## install-zen：安裝或更新 Zen
+
+`install-zen [--from <發佈檔>]`：發佈檔是 Zen repo `mise run build` 產生的 `target/zen-dist`（`zen/` 與 `nm/zen`）；
+從 .app 執行時用 .app 內建的（`Contents/Resources/zen-dist`，打包時放進去），命令列沒有內建的要帶 `--from`。
+
+- 只裝在 Kobo Sage（`.kobo/version` 第 6 欄結尾是 `383`）、而且裝了 NickelMenu（有 `.adds/nm`）的 Kobo；否則 exit 3。
+- `zen/` 的檔複製到 `.adds/zen/`、`nm/zen` 複製到 `.adds/nm/zen`；跟 Kobo 上相同的檔不複製。只新增或覆蓋，不刪 Kobo 上任何東西；
+  Zen 的設定、書庫、進度與筆跡在 XDG 的資料夾，不受影響。
+- 每個檔走暫存檔 rename、寫後比對；`VERSION`（「版本 commit」）最後寫，中途失敗時 Kobo 上的版本號還是舊的，重新安裝即可。
+- 預覽寫出 Kobo 上的版本、要裝的版本與要新增或更新的檔。
+
 ## clean：清理 macOS 的殘留
 
 刪掉 `._*`、`.DS_Store`、`.Trashes` 的內容、`.Spotlight-V100`、空的 `-wal`，並建立 `.metadata_never_index`、`.fseventsd/no_log`。

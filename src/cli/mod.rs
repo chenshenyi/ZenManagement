@@ -16,6 +16,7 @@ use crate::migrate::report::{done_lines, preview_lines};
 use crate::migrate::{apply as apply_migration, preview as preview_migration};
 use crate::paths::{Kind, Local, app_dir, display};
 use crate::problem::{Outcome, Problem};
+use crate::zen::install;
 use crate::zen::layout::Layout;
 
 const ABOUT: &str = "管理 Kobo 上的 Zen 閱讀器（Kobo 以 USB 連線、掛載成磁碟時使用）";
@@ -63,6 +64,17 @@ enum Command {
     Set(library::SetArgs),
     /// 從 Zen 書庫移除書：書檔移到電腦的 ~/zen-removed/<日期>/books/（預設只預覽）
     Remove(library::RemoveArgs),
+    /// 安裝或更新 Kobo 上的 Zen（.adds/zen 與 `NickelMenu` 的選單項目；預設只預覽）
+    InstallZen {
+        #[command(flatten)]
+        volume: Volume,
+        /// Zen 的發佈檔（Zen repo 的 target/zen-dist）；從 .app 執行時用內建的
+        #[arg(long)]
+        from: Option<PathBuf>,
+        /// 真的執行
+        #[arg(long)]
+        apply: bool,
+    },
     /// 清除 macOS 在 Kobo 上留下的殘留檔並停止 Spotlight 索引（預設只預覽）
     Clean {
         #[command(flatten)]
@@ -99,6 +111,7 @@ pub fn run(cli: &Cli) -> Outcome {
         Command::Books(args) => library::books(args),
         Command::Set(args) => library::set_values(args),
         Command::Remove(args) => library::remove_books(args),
+        Command::InstallZen { volume, from, apply } => install_zen(&volume.volume, from.as_deref(), *apply),
         Command::Clean { volume, apply } => clean(&volume.volume, *apply),
         Command::Eject { volume, ignore_interrupted } => eject_kobo(&volume.volume, *ignore_interrupted),
         Command::Paths { volume } => paths(&volume.volume),
@@ -118,6 +131,29 @@ fn migrate(volume: &Path, delete_shelves: bool, apply: bool) -> Outcome {
     let done = apply_migration(volume, &plan, seen.as_deref(), &Local::from_environment()?, delete_shelves)?;
     lines.push(String::new());
     lines.extend(done_lines(&done));
+    print_lines(&lines);
+    Ok(())
+}
+
+fn install_zen(volume: &Path, from: Option<&Path>, apply: bool) -> Outcome {
+    let dist = from.map(Path::to_path_buf).or_else(install::bundled_dist).ok_or_else(|| {
+        Problem::Usage(
+            "找不到 Zen 的發佈檔：用 --from 指定（在 Zen repo 跑 mise run build 產生 target/zen-dist）。".to_owned(),
+        )
+    })?;
+    let plan = install::plan(volume, &dist)?;
+    let mut lines = install::lines(&plan);
+    if plan.is_current() {
+        print_lines(&lines);
+        return Ok(());
+    }
+    if !apply {
+        lines.push(APPLY_HINT.to_owned());
+        print_lines(&lines);
+        return Ok(());
+    }
+    let count = install::apply(volume, &plan)?;
+    lines.push(format!("已安裝 {count} 個檔。退出 Kobo、拔掉 USB 後，從 NickelMenu 的「Zen」啟動。"));
     print_lines(&lines);
     Ok(())
 }

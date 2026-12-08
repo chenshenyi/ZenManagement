@@ -3,5 +3,6 @@
 pub mod books;
 pub mod catalog;
 pub mod identity;
+pub mod install;
 pub mod layout;
 pub mod storage;

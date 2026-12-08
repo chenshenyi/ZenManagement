@@ -5,7 +5,8 @@
 #     packaging/package.sh release    壓成 target/release/Zen-Management-<版本>-macos-arm64.zip（mise run release）
 #
 # 1. 從 packaging/icon.svg 產生各尺寸 PNG，iconutil 合成 AppIcon.icns
-# 2. cargo bundle 產生 .app。轉檔工具（opencc、kaf-cli）不放進 .app（各自的授權另計），
+# 2. cargo bundle 產生 .app，再把 Zen 的發佈檔（Zen repo 的 mise run build，位置用 ZEN_REPO 指定、預設 ../Zen）
+#    放進 Contents/Resources/zen-dist（「安裝 Zen」從這裡複製）。轉檔工具（opencc、kaf-cli）不放進 .app（各自的授權另計），
 #    執行時才在 PATH 與 Homebrew 的位置找（src/import/converters.rs）
 # 3. 安裝：取代 ~/Applications 裡的舊版；發佈：執行檔裡的 repo 與家目錄路徑換成 . 與 ~，確認沒有本機路徑與使用者名稱後
 #    用 ditto 壓縮（不帶資源分支與延伸屬性），再確認 zip 裡只有預期的檔案
@@ -19,6 +20,7 @@ ICON_DIR="target/icon"
 ICONSET="$ICON_DIR/AppIcon.iconset"
 INSTALL_DIR="$HOME/Applications"
 RELEASE_ARCH="arm64"
+ZEN_REPO="${ZEN_REPO:-../Zen}"
 
 case "$MODE" in
     install | release) ;;
@@ -41,8 +43,22 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$ICON_DIR/AppIcon.icns"
 
+if [[ ! -f "$ZEN_REPO/packaging/build.sh" ]]; then
+    echo "找不到 Zen 的 repo（$ZEN_REPO）；用 ZEN_REPO=<路徑> 指定" >&2
+    exit 1
+fi
+(cd "$ZEN_REPO" && mise run build)
+
+# Zen 的發佈檔放進 .app（不帶資源分支與延伸屬性）
+add_zen() {
+    local resources="$BUNDLE_DIR/$APP_NAME/Contents/Resources"
+    rm -rf "$resources/zen-dist"
+    ditto --norsrc --noextattr --noqtn "$ZEN_REPO/target/zen-dist" "$resources/zen-dist"
+}
+
 if [[ "$MODE" == install ]]; then
     cargo bundle --release --format osx
+    add_zen
     mkdir -p "$INSTALL_DIR"
     rm -rf "${INSTALL_DIR:?}/$APP_NAME"
     ditto "$BUNDLE_DIR/$APP_NAME" "$INSTALL_DIR/$APP_NAME"
@@ -53,6 +69,7 @@ fi
 # 編譯器會把原始碼路徑留在執行檔裡：依賴套件（家目錄下的 cargo registry）、Slint 產生的 target/…/out/app.rs（repo 的路徑）。
 # 發佈版把 repo 換成 .、家目錄換成 ~（rustc 對同一路徑套用最後一條符合的，repo 放後面）
 RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~ --remap-path-prefix=$PWD=." cargo bundle --release --format osx
+add_zen
 binary="$BUNDLE_DIR/$APP_NAME/Contents/MacOS/zen-management"
 for local_text in "$PWD" "$HOME" "$(id -un)"; do
     if strings "$binary" | grep -qF "$local_text"; then
@@ -75,7 +92,8 @@ Contents/Info.plist
 Contents/MacOS/
 Contents/MacOS/zen-management
 Contents/Resources/
-Contents/Resources/AppIcon.icns"
+Contents/Resources/AppIcon.icns
+$(cd "$BUNDLE_DIR/$APP_NAME" && find Contents/Resources/zen-dist -type d | sed 's|$|/|' && find Contents/Resources/zen-dist -type f)"
 entries="$(zipinfo -1 "$zip_path")"
 top_levels="$(LC_ALL=C cut -d/ -f1 <<<"$entries" | LC_ALL=C sort -u | wc -l | tr -d ' ')"
 inner="$(LC_ALL=C sed -n 's|^[^/]*/||p' <<<"$entries" | LC_ALL=C grep -v '^$' | LC_ALL=C sort)"

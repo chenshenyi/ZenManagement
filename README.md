@@ -2,7 +2,7 @@
 
 在 Mac 上管理 Kobo 上的 [Zen 閱讀器](https://github.com/chenshenyi/Zen)：Kobo 用 USB 接上、在 Kobo 上按「連線」之後使用。
 
-> 開發中：目前只有命令列版。匯入書、Zen 的設定與視窗版接著做。
+> 開發中：目前只有命令列版。匯入書與視窗版接著做。
 
 ## 功能
 
@@ -11,6 +11,7 @@
 - **書庫**：自訂欄位（`fields`：新增、改名、刪除、改型別或單複數、顯示方式與順序）、
   列出書（`books`）、改書的值（`set`）、移除書（`remove`，書檔移到電腦的 `~/zen-removed/`）。
   沒有內建的書名、作者欄位，全部由你定義；Zen 依這些欄位顯示、排序、篩選。
+- **Zen 的設定**（`settings`）：字級、行高、留白、筆粗、重刷頻率、方向、前光、書庫排序與篩選；檢查範圍後才寫，不認得的鍵保留。
 - **安裝 Zen**（`install-zen`）：安裝或更新 Kobo 上的 Zen（要先裝好 NickelMenu，只支援 Kobo Sage）。
   .app 內建打包時的 Zen；命令列用 `--from <Zen repo>/target/zen-dist`。
 - **清理**（`clean`）：刪掉 macOS 在 Kobo 上留下的 `._*`、`.DS_Store`、Finder 垃圾桶與 Spotlight 索引，並停止索引。

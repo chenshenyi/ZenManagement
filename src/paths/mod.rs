@@ -3,7 +3,7 @@
 //! | 種類 | 環境變數 | 預設 | 放什麼 |
 //! | --- | --- | --- | --- |
 //! | 設定 | `XDG_CONFIG_HOME` | `~/.config` | `zen-management/ui.json`（視窗設定） |
-//! | 資料 | `XDG_DATA_HOME` | `~/.local/share` | `zen-management/backups/{db,catalog}`（備份） |
+//! | 資料 | `XDG_DATA_HOME` | `~/.local/share` | `zen-management/backups/{db,catalog,settings}`（備份） |
 //!
 //! 從 Kobo 移除的書與檔案放 `~/zen-removed/<日期>/`（給人翻找的資料夾，不是程式資料）。
 
@@ -23,6 +23,8 @@ const BACKUPS_DIR: &str = "backups";
 pub const DB_BACKUP_DIR: &str = "db";
 /// Zen 書目（`library.json`）的備份
 pub const CATALOG_BACKUP_DIR: &str = "catalog";
+/// Zen 設定（`settings.toml`）的備份
+pub const SETTINGS_BACKUP_DIR: &str = "settings";
 const HOME_PREFIX: &str = "~";
 /// 從 Kobo 移除的書與檔案（相對於家目錄）
 pub const REMOVED_DIR: &str = "zen-removed";

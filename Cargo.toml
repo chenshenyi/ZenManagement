@@ -27,6 +27,8 @@ sha2 = "0.11.1"
 # 書目（library.json）與本機設定
 serde_json = "1.0.154"
 serde = { version = "1.0.229", features = ["derive"] }
+# Zen 的設定檔（settings.toml）：保留不認得的鍵
+toml = "1.2.3"
 # 中文依 zh-TW 慣例（筆畫）排序：ICU4X 的排序規則（純 Rust、資料編進執行檔）
 icu_collator = "2.4.0"
 # 上面排序規則的語系（zh-TW）

@@ -53,7 +53,7 @@ impl From<ShowChoice> for Show {
 pub struct Apply {
     /// 真的執行；沒帶只預覽
     #[arg(long)]
-    apply: bool,
+    pub apply: bool,
 }
 
 #[derive(Debug, Args)]

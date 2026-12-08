@@ -66,6 +66,31 @@
 `remove <書>…`：書檔先複製到電腦的 `~/zen-removed/<日期>/books/<路徑>`（同名加「 (2)」）並比對，書目拿掉，最後刪 Kobo 上的檔與空了的資料夾。
 閱讀進度與筆跡（以識別碼命名）留在 Kobo 上，同一本書再加回來時還在。複製失敗時什麼都不動；書目寫不進去時 Kobo 上的書不動。
 
+## settings：Zen 的設定
+
+改的是 Kobo 上的 `.config/zen/settings.toml`（Zen 自己也寫這個檔；USB 連線時 Zen 沒在跑，兩邊不會同時寫）。
+
+- `settings`：列出認得的鍵、目前的值（沒寫的標「預設」）與說明；不認得的鍵另外列出，原樣保留。
+- `settings set 鍵=值…`：照型別與範圍檢查（Zen 讀到型別不對的檔會整個改用預設值），數字欄位一律寫成浮點數（Zen 是 f32）。
+  上層不是表格時（舊版的 `sort = "recent"`）換成表格。
+- `settings reset 鍵…`：拿掉值，讓 Zen 用預設值；空了的表格一起拿掉。
+- 寫回經 `zen::storage::write`（備份在 `backups/settings/`）；檔案格式錯時拒絕改寫（exit 3）。
+
+| 鍵 | 範圍 | 預設 |
+|---|---|---|
+| `font-size` | 16～160 | 44 |
+| `line-height` | 1～3 | 1.6 |
+| `margin` | 0～400 | 80 |
+| `pen-width` | 0.5～30 | 4 |
+| `full-refresh-every` | 0～100 | 8 |
+| `rotation` | 0～3 | 0 |
+| `light.on` | true／false | true |
+| `light.brightness` | 0～100 | 30 |
+| `light.warmth` | 0～10 | 3 |
+| `sort.by` | recent、added、file、field | recent |
+| `sort.field`、`filter.field`、`filter.value` | 文字 | 空白 |
+| `sort.descending` | true／false | false |
+
 ## install-zen：安裝或更新 Zen
 
 `install-zen [--from <發佈檔>]`：發佈檔是 Zen repo `mise run build` 產生的 `target/zen-dist`（`zen/` 與 `nm/zen`）；

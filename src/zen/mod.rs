@@ -5,4 +5,5 @@ pub mod catalog;
 pub mod identity;
 pub mod install;
 pub mod layout;
+pub mod settings;
 pub mod storage;

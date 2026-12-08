@@ -24,7 +24,7 @@
 | `cli/` | 參數解析與輸出 |
 | `library/` | 書庫：列出與找書（`mod.rs` 的 `Session`）、欄位（`fields`）、值（`values`）、移除（`removing`） |
 | `migrate/` | 從 Kobo 搬移：讀 Kobo 資料庫（`kobo`）、算計畫（`plan`）、文字（`report`）、執行（`mod.rs`） |
-| `zen/` | Zen 在 Kobo 上的位置（`layout`）、識別碼（`identity`）、書目（`catalog`）、書檔資料夾（`books`）、保護的寫入（`storage`）、安裝（`install`） |
+| `zen/` | Zen 在 Kobo 上的位置（`layout`）、識別碼（`identity`）、書目（`catalog`）、書檔資料夾（`books`）、保護的寫入（`storage`）、安裝（`install`）、設定（`settings`） |
 | `device/` | Kobo 磁碟：路徑、資料庫的寫入流程（`database/`）、唯讀查詢（`sqlite`）、退出（`eject`） |
 | `maintenance/` | 清理 macOS 的殘留 |
 | `paths/` | 電腦上的位置（XDG） |

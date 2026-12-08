@@ -4,6 +4,7 @@
 //! exit code：0 成功；1 無法完成；2 參數有誤；3 拒絕（Kobo 沒有變更）；4 寫入失敗、已從備份還原；5 寫入失敗且還原失敗。
 
 mod library;
+mod settings;
 
 use std::path::{Path, PathBuf};
 
@@ -64,6 +65,8 @@ enum Command {
     Set(library::SetArgs),
     /// 從 Zen 書庫移除書：書檔移到電腦的 ~/zen-removed/<日期>/books/（預設只預覽）
     Remove(library::RemoveArgs),
+    /// 列出或修改 Zen 的設定（沒有子命令時列出）
+    Settings(settings::SettingsArgs),
     /// 安裝或更新 Kobo 上的 Zen（.adds/zen 與 `NickelMenu` 的選單項目；預設只預覽）
     InstallZen {
         #[command(flatten)]
@@ -111,6 +114,7 @@ pub fn run(cli: &Cli) -> Outcome {
         Command::Books(args) => library::books(args),
         Command::Set(args) => library::set_values(args),
         Command::Remove(args) => library::remove_books(args),
+        Command::Settings(args) => settings::run(args),
         Command::InstallZen { volume, from, apply } => install_zen(&volume.volume, from.as_deref(), *apply),
         Command::Clean { volume, apply } => clean(&volume.volume, *apply),
         Command::Eject { volume, ignore_interrupted } => eject_kobo(&volume.volume, *ignore_interrupted),

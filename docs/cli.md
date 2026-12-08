@@ -1,6 +1,6 @@
 # 命令列
 
-`zen-management <子命令> [--volume <掛載點>]`；`--volume` 預設 `/Volumes/KOBOeReader`，可以寫在任何位置。開發時用 `mise run zen -- <子命令>`。
+`zen-management <子命令> [--volume <掛載點>]`；`--volume` 預設 `/Volumes/KOBOeReader`，可以寫在任何位置。開發時用 `mise run zen -- <子命令>`。沒帶子命令時開視窗（見 [gui.md](gui.md)）。
 
 有副作用的子命令沒帶 `--apply` 只印出將執行的動作；帶了才執行，成功後才印「已…」。
 
@@ -134,4 +134,4 @@
 
 ## paths
 
-列出電腦上（備份、移除的檔案、視窗設定）與 Kobo 上（Zen 的設定、書目、書檔、記錄檔、程式）的位置。
+列出電腦上（備份、移除的檔案）與 Kobo 上（Zen 的設定、書目、書檔、記錄檔、程式）的位置。

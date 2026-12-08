@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-這個 repo 是在 Mac 上管理 Kobo 上 [Zen 閱讀器](https://github.com/chenshenyi/Zen) 的工具，Rust 寫的：命令列 `zen-management <子命令>`，
-之後的視窗版（Slint，畫面在 `ui/`）呼叫同樣的函式。前身是 Kobo 管理（KoboManagement），2026-12 改成只管 Zen：
+這個 repo 是在 Mac 上管理 Kobo 上 [Zen 閱讀器](https://github.com/chenshenyi/Zen) 的工具，Rust 寫的：平常用的是打包好的視窗 app「Zen 管理.app」（Slint，畫面在 `ui/`），
+同一支執行檔帶子命令時是命令列版（`zen-management <子命令>`）；兩邊都呼叫 `actions/` 的同一個函式（先預覽、確認後執行）。前身是 Kobo 管理（KoboManagement），2026-12 改成只管 Zen：
 Kobo 原廠書庫、書櫃、筆記、書封、字型、閱讀統計、Kobo 設定的管理都拿掉了。
 Kobo 以 USB 連線、掛載在 `/Volumes/KOBOeReader` 時使用，會直接寫 Kobo 上的檔案，改動要保守。
 
@@ -9,7 +9,7 @@ Kobo 以 USB 連線、掛載在 `/Volumes/KOBOeReader` 時使用，會直接寫 
 
 - `README.md` 只寫給使用者：功能、安裝、用法摘要、已知限制、備份位置。開發內容不放 README。
 - `docs/development.md`：環境、mise 任務、改動流程、程式結構。
-- `docs/cli.md`：每個子命令的規則、輸出與結束碼。
+- `docs/cli.md`：每個子命令的規則、輸出與結束碼；`docs/gui.md`：視窗每一頁的行為。
 - Zen 在 Kobo 上的檔案格式（`library.json`、`settings.toml`、識別碼）以 Zen repo 的 `docs/formats.md` 為準，這裡的 `zen/` 照它讀寫；
   兩邊改格式要一起改、升 `version`。
 - 改了行為就改對應的文件；使用者看得到的限制同時更新 README 的「已知限制」。
@@ -49,7 +49,7 @@ Rust 的細則在 `.claude/rules/code/`（碰到 `.rs`、`.slint` 自動載入�
 
 ## 電腦上的檔案位置（XDG）
 
-備份在 `${XDG_DATA_HOME:-~/.local/share}/zen-management/backups/{db,catalog}`，視窗設定在 `${XDG_CONFIG_HOME:-~/.config}/zen-management/`；
+備份在 `${XDG_DATA_HOME:-~/.local/share}/zen-management/backups/{db,catalog,settings}`；
 從 Kobo 移除的東西放 `~/zen-removed/<日期>/`（`paths::Local`）。測試一律用 `Local::under(暫存目錄)`，不寫真的家目錄。
 
 ## 實測過的行為（從 Kobo 管理沿用）

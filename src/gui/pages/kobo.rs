@@ -1,0 +1,90 @@
+//! Kobo 頁：安裝 Zen、搬移、清理、檔案位置；還有導覽列的退出。
+
+use std::fs;
+use std::process::Command;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use super::model;
+use crate::actions::{self, Report, eject_kobo, eject_warning, locations};
+use crate::gui::shell::{Gui, Work};
+use crate::gui::ui::{DialogKind, InfoRow};
+use crate::paths::Local;
+use crate::problem::Problem;
+use crate::zen::install::{bundled_dist, dist_version, installed_version};
+
+const UNKNOWN: &str = "（不知道）";
+
+pub fn refresh(gui: &Rc<Gui>) {
+    let volume = gui.volume();
+    let globals = gui.globals();
+    let connected = volume.join(".kobo").is_dir();
+    let installed = if connected {
+        installed_version(&volume).unwrap_or_else(|| "（沒有）".to_owned())
+    } else {
+        UNKNOWN.to_owned()
+    };
+    let dist = bundled_dist();
+    let bundled = dist.as_deref().map_or_else(
+        || "（沒有帶 Zen，用 mise run package 打包的 app 才有）".to_owned(),
+        |dist| dist_version(dist).unwrap_or_else(|| UNKNOWN.to_owned()),
+    );
+    globals.set_zen_installed(installed.into());
+    globals.set_zen_bundled(bundled.into());
+    globals.set_can_install(dist.is_some());
+    let rows: Vec<InfoRow> = locations(&volume)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(label, value)| InfoRow { label: label.into(), value: value.into() })
+        .collect();
+    globals.set_locations(model(rows));
+}
+
+pub fn install(gui: &Rc<Gui>) {
+    let Some(dist) = bundled_dist() else {
+        return;
+    };
+    let volume = gui.volume();
+    gui.propose("安裝 Zen", "安裝", false, Arc::new(move |apply| actions::install_zen(&volume, &dist, apply)));
+}
+
+pub fn migrate(gui: &Rc<Gui>) {
+    let volume = gui.volume();
+    let delete_shelves = !gui.globals().get_keep_shelves();
+    gui.propose(
+        "從 Kobo 原廠書庫搬移",
+        "搬移",
+        false,
+        Arc::new(move |apply| actions::migrate(&volume, delete_shelves, apply)),
+    );
+}
+
+pub fn clean(gui: &Rc<Gui>) {
+    let volume = gui.volume();
+    gui.propose("清理", "清理", true, Arc::new(move |apply| actions::clean(&volume, apply)));
+}
+
+/// 退出：上次寫入中斷留下檔案時先問
+pub fn eject(gui: &Rc<Gui>) {
+    let volume = gui.volume();
+    match eject_warning(&volume) {
+        None => gui.execute("退出 Kobo".to_owned(), Arc::new(move |_| eject_kobo(&volume)), None),
+        Some(mut lines) => {
+            lines.push("確定要照樣退出？".to_owned());
+            let work: Work =
+                Arc::new(move |apply| if apply { eject_kobo(&volume) } else { Ok(Report::preview(lines.clone())) });
+            gui.propose("退出 Kobo", "照樣退出", true, work);
+        }
+    }
+}
+
+pub fn open_backups(gui: &Rc<Gui>) {
+    let result = Local::from_environment().and_then(|local| {
+        fs::create_dir_all(&local.backups).map_err(|error| Problem::Fatal(error.to_string()))?;
+        Command::new("open").arg(&local.backups).status().map_err(|error| Problem::Fatal(error.to_string()))?;
+        Ok(())
+    });
+    if let Err(problem) = result {
+        gui.show(DialogKind::Error, "打不開備份資料夾", &[problem.message().to_owned()]);
+    }
+}

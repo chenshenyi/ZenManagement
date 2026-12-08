@@ -12,7 +12,7 @@ use crate::device::eject::{EJECTED_NOTICE, eject, interrupted_leftovers, interru
 use crate::maintenance::{apply_clean, clean_plan_lines, plan_clean};
 use crate::migrate::report::{done_lines, preview_lines};
 use crate::migrate::{apply as apply_migration, preview as preview_migration};
-use crate::paths::{Kind, Local, app_dir, display};
+use crate::paths::{Local, display};
 use crate::problem::{Outcome, Problem};
 use crate::zen::install;
 use crate::zen::layout::Layout;
@@ -117,7 +117,6 @@ pub fn locations(volume: &Path) -> Outcome<Vec<(&'static str, String)>> {
     Ok(vec![
         ("備份", display(&local.backups)),
         ("移除的檔案", display(&local.removed)),
-        ("視窗設定", display(&app_dir(Kind::Config)?)),
         ("Zen 的設定", layout.settings().display().to_string()),
         ("Zen 的書目", layout.catalog().display().to_string()),
         ("Zen 的書檔", layout.books.display().to_string()),

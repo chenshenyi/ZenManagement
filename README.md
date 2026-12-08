@@ -2,8 +2,6 @@
 
 在 Mac 上管理 Kobo 上的 [Zen 閱讀器](https://github.com/chenshenyi/Zen)：Kobo 用 USB 接上、在 Kobo 上按「連線」之後使用。
 
-> 開發中：目前只有命令列版，視窗版接著做。
-
 ## 功能
 
 - **從 Kobo 搬移**（`migrate`）：Kobo 原廠書庫裡側載的 EPUB、PDF 複製到 Zen 的書庫，書名、作者、系列與書櫃寫成 Zen 的自訂欄位，
@@ -19,20 +17,26 @@
 - **清理**（`clean`）：刪掉 macOS 在 Kobo 上留下的 `._*`、`.DS_Store`、Finder 垃圾桶與 Spotlight 索引，並停止索引。
 - **退出**（`eject`）：安全退出 Kobo。
 
-有副作用的子命令沒帶 `--apply` 只預覽。
+視窗版（「Zen 管理.app」）每個功能都有，改動前先顯示預覽、確認後才寫；命令列版有副作用的子命令沒帶 `--apply` 只預覽。
 
 ## 安裝與使用
 
-需要 [mise](https://mise.jdx.dev/)：
+需要 [mise](https://mise.jdx.dev/)，以及放在旁邊的 [Zen](https://github.com/chenshenyi/Zen) repo（打包時一起放進 app）：
 
 ```sh
 mise trust && mise install
+mise run package                   # 打包成「Zen 管理.app」，裝到 ~/Applications
+```
+
+命令列版：
+
+```sh
 mise run zen -- migrate            # 預覽
 mise run zen -- migrate --apply    # 執行
 mise run zen -- eject
 ```
 
-完整的規則見 [docs/cli.md](docs/cli.md)。
+視窗每一頁的說明見 [docs/gui.md](docs/gui.md)，命令列的完整規則見 [docs/cli.md](docs/cli.md)。
 
 ## 備份與檔案位置
 
@@ -46,3 +50,11 @@ mise run zen -- eject
 - 匯入 TXT 要裝 kaf-cli 與 OpenCC（`mise install` 會裝）。
 - 書城買的書（有 DRM）不搬。
 - Kobo 的書櫃標記刪除後，Kobo 連上網路時會把刪除同步到 Kobo 帳號。
+
+## 授權
+
+MIT（見 [LICENSE](LICENSE)）。
+
+**Slint 的標示**：視窗介面用 [Slint](https://slint.dev/) 建置。依 Slint 的 Royalty-free License 使用時，
+必須在 app 裡顯示 Slint 的標示（`AboutSlint` 元件），所以**「Kobo」頁底部的 `AboutSlint` 不可移除**
+（本專案的 MIT 授權只涵蓋這個 repo 的程式碼，不改變 Slint 本身的授權條件）。條款見 [slint.dev/terms-and-conditions](https://slint.dev/terms-and-conditions)。

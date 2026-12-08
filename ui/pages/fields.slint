@@ -1,0 +1,152 @@
+// 自訂欄位：型別、可不可以多個值、怎麼顯示、順序；改名、刪除、新增。每個改動都先確認再寫。
+
+import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ActionButton, ButtonStyle, Caption, Card, Field, SectionTitle, TextField } from "../widgets.slint";
+import { AppState, FieldRow } from "../state.slint";
+
+export global FieldChoices {
+    out property <[string]> kinds: ["文字", "數字"];
+    out property <[string]> shows: ["當書名", "小字", "不顯示"];
+}
+
+component FieldItem inherits Rectangle {
+    in property <FieldRow> field;
+    in property <bool> first;
+    in property <bool> last;
+    height: 52px;
+    border-radius: Theme.radius-small;
+    background: Theme.card;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        alignment: stretch;
+        name := TextField {
+            min-width: 140px;
+            text: root.field.name;
+            y: (parent.height - self.height) / 2;
+            accepted(text) => { AppState.field-rename(root.field.name, text); }
+        }
+        if name.text != root.field.name: ActionButton {
+            text: "改名…";
+            y: (parent.height - self.height) / 2;
+            clicked => { AppState.field-rename(root.field.name, name.text); }
+        }
+        ComboBox {
+            width: 90px;
+            model: FieldChoices.kinds;
+            current-index: root.field.kind;
+            selected => { AppState.field-kind(root.field.name, self.current-index); }
+        }
+        CheckBox {
+            text: "可多個";
+            checked: root.field.multiple;
+            toggled => { AppState.field-multiple(root.field.name, self.checked); }
+        }
+        ComboBox {
+            width: 100px;
+            model: FieldChoices.shows;
+            current-index: root.field.show;
+            selected => { AppState.field-show(root.field.name, self.current-index); }
+        }
+        Caption {
+            width: 70px;
+            text: "\{root.field.count} 本有值";
+            vertical-alignment: center;
+        }
+        ActionButton {
+            text: "↑";
+            min-width: 32px;
+            kind: ButtonStyle.ghost;
+            enabled: !root.first;
+            y: (parent.height - self.height) / 2;
+            clicked => { AppState.field-move(root.field.name, -1); }
+        }
+        ActionButton {
+            text: "↓";
+            min-width: 32px;
+            kind: ButtonStyle.ghost;
+            enabled: !root.last;
+            y: (parent.height - self.height) / 2;
+            clicked => { AppState.field-move(root.field.name, 1); }
+        }
+        ActionButton {
+            text: "刪除…";
+            kind: ButtonStyle.danger;
+            y: (parent.height - self.height) / 2;
+            clicked => { AppState.field-delete(root.field.name); }
+        }
+    }
+}
+
+export component FieldsPage inherits VerticalLayout {
+    padding: Theme.page-padding;
+    spacing: 14px;
+    SectionTitle { text: "自訂欄位"; }
+    Caption {
+        text: "Zen 的書庫依這些欄位顯示、排序與篩選。「當書名」的第一個有值的欄位是書名，沒有時用檔名；「小字」顯示在書名下面。";
+    }
+    Card {
+        vertical-stretch: 1;
+        ScrollView {
+            VerticalLayout {
+                padding: 8px;
+                spacing: 4px;
+                alignment: start;
+                for row[index] in AppState.fields: FieldItem {
+                    field: row;
+                    first: index == 0;
+                    last: index == AppState.fields.length - 1;
+                }
+                if AppState.fields.length == 0: Text {
+                    text: AppState.connected ? "還沒有自訂欄位，在下面新增。" : "Kobo 沒有連線。";
+                    color: Theme.secondary;
+                    font-size: Theme.font-body;
+                }
+            }
+        }
+    }
+    Card {
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 10px;
+            Field {
+                label: "新欄位";
+                horizontal-stretch: 1;
+                new-name := TextField { placeholder: "例如：作者"; }
+            }
+            Field {
+                label: "型別";
+                new-kind := ComboBox {
+                    width: 90px;
+                    model: FieldChoices.kinds;
+                }
+            }
+            VerticalLayout {
+                alignment: end;
+                horizontal-stretch: 0;
+                new-multiple := CheckBox { text: "可多個"; }
+            }
+            Field {
+                label: "顯示";
+                new-show := ComboBox {
+                    width: 100px;
+                    model: FieldChoices.shows;
+                    current-index: 2;
+                }
+            }
+            VerticalLayout {
+                alignment: end;
+                ActionButton {
+                    text: "新增…";
+                    kind: ButtonStyle.primary;
+                    enabled: AppState.connected && new-name.text != "";
+                    clicked => {
+                        AppState.field-add(new-name.text, new-kind.current-index, new-multiple.checked, new-show.current-index);
+                    }
+                }
+            }
+        }
+    }
+}

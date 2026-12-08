@@ -36,6 +36,10 @@ hayro = "0.9.0"
 # PDF 最佳化：寫出每頁一張灰階圖的 PDF，圖用 zlib 壓縮
 pdf-writer = "0.15.0"
 miniz_oxide = "0.9.1"
+# 視窗。slint、slint-build 固定同一版、一起升級
+slint = "=1.19.0"
+# 視窗裡的「加入檔案…」（macOS 原生檔案對話框）
+rfd = "0.18.0"
 # Zen 的設定檔（settings.toml）：保留不認得的鍵
 toml = "1.2.3"
 # 中文依 zh-TW 慣例（筆畫）排序：ICU4X 的排序規則（純 Rust、資料編進執行檔）
@@ -50,9 +54,14 @@ identifier = "io.github.zen-management"
 icon = ["target/icon/AppIcon.icns"]
 category = "public.app-category.utilities"
 short_description = "管理 Kobo 上的 Zen 閱讀器"
+# Zen 的發佈檔放進 Resources，「安裝 Zen」從這裡複製（packaging/package.sh 放進去）
 
 [package.metadata.bundle.osx]
 minimum_system_version = "13.0"
+
+[build-dependencies]
+# 跟 slint 同一版
+slint-build = "=1.19.0"
 
 [features]
 # 測試用的故障注入（ZEN_FAULT=fault:<注入點>）；debug 建置一律開啟，release 只有明確帶這個 feature 才編進去

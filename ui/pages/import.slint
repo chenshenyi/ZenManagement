@@ -1,0 +1,145 @@
+// 匯入：選檔、放哪個資料夾、每本都寫的欄位值、txt 與 PDF 的選項
+
+import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ActionButton, ButtonStyle, Caption, Card, EmptyState, Field, Icon, SectionTitle, TextField } from "../widgets.slint";
+import { AppState } from "../state.slint";
+import { ValueEditor } from "../values.slint";
+
+export component ImportPage inherits HorizontalLayout {
+    padding: Theme.page-padding;
+    spacing: 18px;
+    VerticalLayout {
+        horizontal-stretch: 3;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: space-between;
+            SectionTitle {
+                text: "要匯入的書";
+                vertical-alignment: center;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                if AppState.import-files.length > 0: ActionButton {
+                    text: "清空";
+                    kind: ButtonStyle.ghost;
+                    clicked => { AppState.import-clear(); }
+                }
+                ActionButton {
+                    text: "加入檔案…";
+                    has-icon: true;
+                    icon: @image-url("../icons/plus.svg");
+                    clicked => { AppState.import-add-files(); }
+                }
+            }
+        }
+        Card {
+            vertical-stretch: 1;
+            if AppState.import-files.length == 0: EmptyState {
+                icon: @image-url("../icons/import.svg");
+                title: "還沒有選書";
+                message: "按「加入檔案…」選 EPUB、PDF 或 TXT。";
+            }
+            ScrollView {
+                VerticalLayout {
+                    padding: 8px;
+                    spacing: 2px;
+                    alignment: start;
+                    for file[index] in AppState.import-files: Rectangle {
+                        height: 34px;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            spacing: 8px;
+                            Icon {
+                                icon: @image-url("../icons/file.svg");
+                                tint: Theme.secondary;
+                                size: 15px;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            Text {
+                                text: file;
+                                color: Theme.text;
+                                font-size: Theme.font-body;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            ActionButton {
+                                text: "移除";
+                                kind: ButtonStyle.ghost;
+                                y: (parent.height - self.height) / 2;
+                                clicked => { AppState.import-remove-file(index); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Card {
+        horizontal-stretch: 2;
+        min-width: 290px;
+        vertical-stretch: 1;
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: parent.width - 12px;
+                    spacing: 12px;
+                    alignment: start;
+                    Field {
+                        label: "放在哪個資料夾（空白是最上層，用「/」分層）";
+                        TextField {
+                            text <=> AppState.import-folder;
+                            placeholder: "例如：小說/武俠";
+                        }
+                    }
+                    Text {
+                        text: "每本都寫的欄位值";
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                        font-weight: 600;
+                    }
+                    ValueEditor { rows <=> AppState.import-values; }
+                    Text {
+                        text: "TXT";
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                        font-weight: 600;
+                    }
+                    Field {
+                        label: "編碼";
+                        ComboBox {
+                            model: AppState.encodings;
+                            current-index <=> AppState.import-encoding;
+                        }
+                    }
+                    CheckBox {
+                        text: "簡體轉繁體（內文、檔名與書名）";
+                        checked <=> AppState.import-traditional;
+                    }
+                    Text {
+                        text: "PDF";
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                        font-weight: 600;
+                    }
+                    CheckBox {
+                        text: "最佳化：裁白邊、每頁轉成 Sage 螢幕大小的灰階圖";
+                        checked <=> AppState.import-optimize-pdf;
+                    }
+                }
+            }
+            Caption { text: "書檔與書目一起寫好，Zen 直接看得到，不用退出重新連線。"; }
+            ActionButton {
+                text: "匯入…";
+                kind: ButtonStyle.primary;
+                enabled: AppState.connected && AppState.import-files.length > 0;
+                clicked => { AppState.import-run(); }
+            }
+        }
+    }
+}

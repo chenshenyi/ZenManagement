@@ -52,14 +52,12 @@ impl Local {
 /// 用到的 XDG 資料夾
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    Config,
     Data,
 }
 
 impl Kind {
     pub const fn variable(self) -> &'static str {
         match self {
-            Self::Config => "XDG_CONFIG_HOME",
             Self::Data => "XDG_DATA_HOME",
         }
     }
@@ -67,7 +65,6 @@ impl Kind {
     /// 沒設環境變數時，相對於家目錄的預設位置
     pub const fn default_relative(self) -> &'static str {
         match self {
-            Self::Config => ".config",
             Self::Data => ".local/share",
         }
     }
@@ -139,7 +136,6 @@ mod tests {
         let home = Path::new("/Users/someone");
         let set = |value: &'static str| move |_: &str| Some(OsString::from(value));
         assert_eq!(base(Kind::Data, home, |_| None), Path::new("/Users/someone/.local/share"));
-        assert_eq!(base(Kind::Config, home, |_| None), Path::new("/Users/someone/.config"));
         assert_eq!(base(Kind::Data, home, set("/data")), Path::new("/data"));
         assert_eq!(base(Kind::Data, home, set("relative/dir")), Path::new("/Users/someone/.local/share"));
     }

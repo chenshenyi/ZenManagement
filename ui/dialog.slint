@@ -1,0 +1,62 @@
+// 確認、結果、錯誤、處理中的對話框（蓋在整個視窗上）
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { ActionButton, ButtonStyle, Card } from "widgets.slint";
+import { AppState, DialogKind } from "state.slint";
+
+export component Dialog inherits Rectangle {
+    background: Theme.scrim;
+    // 擋住底下的點擊
+    TouchArea { }
+    Card {
+        width: min(parent.width - 80px, 620px);
+        height: min(parent.height - 80px, self.preferred-height);
+        VerticalLayout {
+            padding: 22px;
+            spacing: 14px;
+            Text {
+                text: AppState.dialog-title;
+                color: AppState.dialog == DialogKind.error ? Theme.danger : Theme.text;
+                font-size: Theme.font-heading;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+            if AppState.dialog-text != "": ScrollView {
+                min-height: min(body.preferred-height, 80px);
+                preferred-height: min(body.preferred-height + 8px, 420px);
+                body := Text {
+                    width: parent.width - 8px;
+                    text: AppState.dialog-text;
+                    color: Theme.text;
+                    font-size: Theme.font-body;
+                    wrap: word-wrap;
+                }
+            }
+            if AppState.dialog == DialogKind.busy: Text {
+                text: "請稍候，完成前不要拔掉 Kobo。";
+                color: Theme.secondary;
+                font-size: Theme.font-small;
+            }
+            if AppState.dialog != DialogKind.busy: HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                if AppState.dialog == DialogKind.confirm: ActionButton {
+                    text: "取消";
+                    clicked => { AppState.dialog-dismiss(); }
+                }
+                ActionButton {
+                    text: AppState.dialog == DialogKind.confirm ? AppState.dialog-confirm : "好";
+                    kind: AppState.dialog == DialogKind.confirm && AppState.dialog-danger ? ButtonStyle.danger : ButtonStyle.primary;
+                    clicked => {
+                        if AppState.dialog == DialogKind.confirm {
+                            AppState.dialog-accept();
+                        } else {
+                            AppState.dialog-dismiss();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

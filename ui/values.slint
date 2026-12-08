@@ -1,0 +1,24 @@
+// 一組欄位值的輸入框（書的值、匯入時每本都寫的值）
+
+import { Theme } from "theme.slint";
+import { Field, TextField } from "widgets.slint";
+import { ValueRow } from "state.slint";
+
+export component ValueEditor inherits VerticalLayout {
+    in-out property <[ValueRow]> rows;
+    spacing: 12px;
+    alignment: start;
+    for row[index] in root.rows: Field {
+        label: row.field;
+        TextField {
+            text: row.text;
+            placeholder: row.hint;
+            edited(value) => { root.rows[index].text = value; }
+        }
+    }
+    if root.rows.length == 0: Text {
+        text: "還沒有自訂欄位（在「欄位」頁新增）。";
+        color: Theme.secondary;
+        font-size: Theme.font-body;
+    }
+}

@@ -1,0 +1,110 @@
+//! Slint 視窗，跟命令列共用同一套邏輯（`actions`：預覽 → 確認 → 執行）。
+//!
+//! 畫面在 ui/*.slint；`shell` 是狀態、對話框與背景工作，`pages` 是各頁的事件，只做輸入、確認與呼叫跟命令列相同的函式。
+//! 寫入在背景執行緒跑，完成後經 `background-finished` 回到 UI 執行緒。
+
+mod pages;
+mod shell;
+mod ui;
+
+use std::env;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
+
+use slint::{ComponentHandle as _, SharedString, Timer, TimerMode};
+
+use crate::device::layout::DEFAULT_VOLUME;
+use crate::problem::{Outcome, Problem};
+use pages::{fields, import, kobo, library, settings};
+use shell::Gui;
+use ui::{AppState, AppWindow, DialogKind};
+
+/// 測試時換掉 Kobo 的位置（例如合成的假 Kobo）
+const VOLUME_VARIABLE: &str = "ZEN_VOLUME";
+/// 多久看一次 Kobo 有沒有接上或拔掉
+const POLL_INTERVAL: Duration = Duration::from_secs(2);
+
+/// 把 Slint 的 callback 接到 Rust（`on!(gui, globals, on_x, |gui, 參數: 型別| 動作)`）
+macro_rules! on {
+    ($gui:expr, $globals:expr, $method:ident, |$name:ident $(, $argument:ident : $type:ty)*| $body:expr) => {{
+        let $name = Rc::clone($gui);
+        $globals.$method(move |$($argument: $type),*| $body);
+    }};
+}
+
+fn connect_library(gui: &Rc<Gui>, globals: &AppState<'_>) {
+    on!(gui, globals, on_search_edited, |gui, text: SharedString| library::search(&gui, &text));
+    on!(gui, globals, on_filter_field_chosen, |gui, index: i32| library::choose_filter_field(&gui, index));
+    on!(gui, globals, on_filter_value_chosen, |gui, index: i32| library::choose_filter_value(&gui, index));
+    on!(gui, globals, on_pick_book, |gui, id: SharedString| library::pick(&gui, &id));
+    on!(gui, globals, on_toggle_book, |gui, id: SharedString| library::toggle(&gui, &id));
+    on!(gui, globals, on_check_all, |gui, check: bool| library::check_all(&gui, check));
+    on!(gui, globals, on_save_book, |gui| library::save(&gui));
+    on!(gui, globals, on_revert_book, |gui| library::load_values(&gui));
+    on!(gui, globals, on_remove_books, |gui| library::remove(&gui));
+}
+
+fn connect_fields(gui: &Rc<Gui>, globals: &AppState<'_>) {
+    on!(gui, globals, on_field_add, |gui, name: SharedString, kind: i32, multiple: bool, show: i32| {
+        fields::add(&gui, &name, kind, multiple, show);
+    });
+    on!(gui, globals, on_field_rename, |gui, from: SharedString, to: SharedString| fields::rename(&gui, &from, &to));
+    on!(gui, globals, on_field_delete, |gui, name: SharedString| fields::delete(&gui, &name));
+    on!(gui, globals, on_field_kind, |gui, name: SharedString, kind: i32| fields::set_kind(&gui, &name, kind));
+    on!(gui, globals, on_field_multiple, |gui, name: SharedString, multiple: bool| {
+        fields::set_multiple(&gui, &name, multiple);
+    });
+    on!(gui, globals, on_field_show, |gui, name: SharedString, show: i32| fields::set_show(&gui, &name, show));
+    on!(gui, globals, on_field_move, |gui, name: SharedString, delta: i32| fields::shift(&gui, &name, delta));
+}
+
+fn connect_others(gui: &Rc<Gui>, globals: &AppState<'_>) {
+    on!(gui, globals, on_import_add_files, |gui| import::add_files(&gui));
+    on!(gui, globals, on_import_remove_file, |gui, index: i32| import::remove_file(&gui, index));
+    on!(gui, globals, on_import_clear, |gui| import::clear(&gui));
+    on!(gui, globals, on_import_run, |gui| import::run(&gui));
+    on!(gui, globals, on_settings_save, |gui| settings::save(&gui));
+    on!(gui, globals, on_settings_revert, |gui| settings::load(&gui));
+    on!(gui, globals, on_setting_reset, |gui, key: SharedString| settings::reset(&gui, &key));
+    on!(gui, globals, on_install_zen, |gui| kobo::install(&gui));
+    on!(gui, globals, on_migrate, |gui| kobo::migrate(&gui));
+    on!(gui, globals, on_clean, |gui| kobo::clean(&gui));
+    on!(gui, globals, on_open_backups, |gui| kobo::open_backups(&gui));
+}
+
+fn connect(gui: &Rc<Gui>, globals: &AppState<'_>) {
+    on!(gui, globals, on_go_to_page, |gui, page: i32| gui.globals().set_page(page));
+    on!(gui, globals, on_reload, |gui| gui.reload());
+    on!(gui, globals, on_eject, |gui| kobo::eject(&gui));
+    on!(gui, globals, on_dialog_accept, |gui| gui.accept());
+    on!(gui, globals, on_dialog_dismiss, |gui| gui.dismiss());
+    on!(gui, globals, on_background_finished, |gui| gui.background_finished());
+    connect_library(gui, globals);
+    connect_fields(gui, globals);
+    connect_others(gui, globals);
+}
+
+/// Kobo 接上或拔掉時重新讀取（執行中不動）
+fn watch(gui: &Rc<Gui>) -> Timer {
+    let timer = Timer::default();
+    let gui = Rc::clone(gui);
+    timer.start(TimerMode::Repeated, POLL_INTERVAL, move || {
+        let connected = gui.volume().join(".kobo").is_dir();
+        let busy = gui.state.borrow().busy || gui.globals().get_dialog() == DialogKind::Busy;
+        if !busy && connected != gui.globals().get_connected() {
+            gui.reload();
+        }
+    });
+    timer
+}
+
+pub fn run() -> Outcome {
+    let app = AppWindow::new().map_err(|error| Problem::Fatal(format!("無法開啟視窗：{error}")))?;
+    let volume = env::var_os(VOLUME_VARIABLE).map_or_else(|| PathBuf::from(DEFAULT_VOLUME), PathBuf::from);
+    let gui = Gui::new(app, volume);
+    connect(&gui, &gui.globals());
+    gui.reload();
+    let _watching = watch(&gui);
+    gui.app.run().map_err(|error| Problem::Fatal(format!("視窗發生錯誤：{error}")))
+}

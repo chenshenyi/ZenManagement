@@ -1,0 +1,107 @@
+// Kobo：安裝或更新 Zen、從原廠書庫搬移、清理 macOS 的殘留、檔案位置；最下面是 Slint 的標示（授權條件，不可移除）
+
+import { AboutSlint, CheckBox, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ActionButton, ButtonStyle, Caption, Card, SectionTitle } from "../widgets.slint";
+import { AppState } from "../state.slint";
+
+component Section inherits Card {
+    in property <string> title;
+    in property <string> message;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 10px;
+        SectionTitle { text: root.title; }
+        Caption { text: root.message; }
+        @children
+    }
+}
+
+export component KoboPage inherits ScrollView {
+    VerticalLayout {
+        padding: Theme.page-padding;
+        spacing: 16px;
+        alignment: start;
+        Section {
+            title: "Zen";
+            message: "安裝或更新 Kobo 上的 Zen（要先裝好 NickelMenu，只支援 Kobo Sage）。裝好後退出、拔掉 USB，從 NickelMenu 的「Zen」啟動。";
+            Text {
+                text: "Kobo 上：\{AppState.zen-installed}　　這個 app 帶的：\{AppState.zen-bundled}";
+                color: Theme.text;
+                font-size: Theme.font-body;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: start;
+                ActionButton {
+                    text: "安裝或更新 Zen…";
+                    kind: ButtonStyle.primary;
+                    enabled: AppState.connected && AppState.can-install;
+                    clicked => { AppState.install-zen(); }
+                }
+            }
+        }
+        Section {
+            title: "從 Kobo 原廠書庫搬移";
+            message: "側載的 EPUB、PDF 複製到 Zen 的書庫，書名、作者、系列與書櫃寫成自訂欄位；原本的書檔不動，可以重跑，已搬過的書會略過。";
+            CheckBox {
+                text: "保留 Kobo 的書櫃（不勾時，搬完把書櫃標記刪除）";
+                checked <=> AppState.keep-shelves;
+            }
+            HorizontalLayout {
+                alignment: start;
+                ActionButton {
+                    text: "預覽搬移…";
+                    enabled: AppState.connected;
+                    clicked => { AppState.migrate(); }
+                }
+            }
+        }
+        Section {
+            title: "清理";
+            message: "刪掉 macOS 在 Kobo 上留下的 ._*、.DS_Store、Finder 垃圾桶與 Spotlight 索引，並停止索引。";
+            HorizontalLayout {
+                alignment: start;
+                ActionButton {
+                    text: "預覽清理…";
+                    enabled: AppState.connected;
+                    clicked => { AppState.clean(); }
+                }
+            }
+        }
+        Section {
+            title: "檔案位置";
+            message: "寫入前原本的檔案先備份到電腦上；移除的書移到「移除的檔案」。";
+            for row in AppState.locations: HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    width: 100px;
+                    text: row.label;
+                    color: Theme.secondary;
+                    font-size: Theme.font-body;
+                }
+                Text {
+                    text: row.value;
+                    color: Theme.text;
+                    font-size: Theme.font-body;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                ActionButton {
+                    text: "在 Finder 顯示備份";
+                    clicked => { AppState.open-backups(); }
+                }
+            }
+        }
+        // Slint 的 Royalty-free License 要求在 app 裡顯示 Slint 的標示
+        HorizontalLayout {
+            alignment: center;
+            AboutSlint {
+                max-width: 260px;
+            }
+        }
+    }
+}

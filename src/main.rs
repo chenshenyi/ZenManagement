@@ -1,8 +1,9 @@
-//! Zen Management：在 Mac 上管理 Kobo 上的 Zen 閱讀器。
+//! Zen Management：在 Mac 上管理 Kobo 上的 Zen 閱讀器。沒帶子命令（從 .app 開啟）時開視窗，否則執行命令列。
 
 mod actions;
 mod cli;
 mod device;
+mod gui;
 mod import;
 mod library;
 mod maintenance;

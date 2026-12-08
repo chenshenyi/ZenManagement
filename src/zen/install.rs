@@ -73,6 +73,16 @@ fn read_version(path: &Path) -> Option<String> {
     fs::read_to_string(path).ok().map(|text| text.trim().to_owned()).filter(|text| !text.is_empty())
 }
 
+/// Kobo 上裝的 Zen 的版本（沒裝或舊版沒有 VERSION 時是 None）
+pub fn installed_version(volume: &Path) -> Option<String> {
+    read_version(&volume.join(PROGRAM_RELATIVE).join(VERSION_FILE))
+}
+
+/// 發佈檔的版本
+pub fn dist_version(dist: &Path) -> Option<String> {
+    read_version(&dist.join(DIST_PROGRAM).join(VERSION_FILE))
+}
+
 /// 只裝在 Kobo Sage、裝了 `NickelMenu` 的 Kobo
 fn check_device(volume: &Path) -> Outcome {
     let shown = volume.display();
@@ -156,11 +166,7 @@ pub fn plan(volume: &Path, dist: &Path) -> Outcome<Plan> {
         items.push(Item { source, target, size, status });
     }
     items.sort_by_key(|item| item.target.ends_with(&format!("/{VERSION_FILE}")));
-    Ok(Plan {
-        items,
-        installed: read_version(&volume.join(PROGRAM_RELATIVE).join(VERSION_FILE)),
-        version: read_version(&program.join(VERSION_FILE)),
-    })
+    Ok(Plan { items, installed: installed_version(volume), version: dist_version(dist) })
 }
 
 /// 預覽與完成都用的說明

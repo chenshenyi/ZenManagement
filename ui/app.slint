@@ -1,0 +1,143 @@
+// 主視窗：左邊導覽列（書庫、欄位、匯入、設定、Kobo）與 Kobo 的連線狀態，右邊是各頁；對話框蓋在最上面。
+
+import { Theme } from "theme.slint";
+import { ActionButton, ButtonStyle, Caption, Icon } from "widgets.slint";
+import { AppState, BookRow, DialogKind, FieldRow, InfoRow, SettingRow, ValueRow } from "state.slint";
+import { Dialog } from "dialog.slint";
+import { LibraryPage } from "pages/library.slint";
+import { FieldsPage } from "pages/fields.slint";
+import { ImportPage } from "pages/import.slint";
+import { SettingsPage } from "pages/settings.slint";
+import { KoboPage } from "pages/kobo.slint";
+
+export { AppState, BookRow, DialogKind, FieldRow, InfoRow, SettingRow, ValueRow }
+
+component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <int> index;
+    property <bool> active: AppState.page == root.index;
+    height: 34px;
+    border-radius: Theme.radius-small;
+    background: active ? Theme.accent-soft : touch.has-hover ? Theme.card-hover : transparent;
+    accessible-role: tab;
+    accessible-label: root.text;
+    accessible-item-selected: root.active;
+    accessible-action-default => { AppState.go-to-page(root.index); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { AppState.go-to-page(root.index); }
+    }
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 10px;
+        Icon {
+            icon: root.icon;
+            tint: active ? Theme.accent : Theme.secondary;
+            size: 16px;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: root.text;
+            color: active ? Theme.accent : Theme.text;
+            font-size: Theme.font-body;
+            font-weight: active ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Zen 管理";
+    preferred-width: 1100px;
+    preferred-height: 720px;
+    min-width: 820px;
+    min-height: 520px;
+    background: Theme.window;
+    default-font-size: Theme.font-body;
+    HorizontalLayout {
+        Rectangle {
+            width: 200px;
+            background: Theme.sidebar;
+            VerticalLayout {
+                padding: 14px;
+                padding-top: 22px;
+                spacing: 4px;
+                Text {
+                    text: "Zen 管理";
+                    color: Theme.text;
+                    font-size: Theme.font-title;
+                    font-weight: 700;
+                }
+                Rectangle { height: 14px; }
+                NavItem {
+                    text: "書庫";
+                    icon: @image-url("icons/book.svg");
+                    index: 0;
+                }
+                NavItem {
+                    text: "欄位";
+                    icon: @image-url("icons/rename.svg");
+                    index: 1;
+                }
+                NavItem {
+                    text: "匯入";
+                    icon: @image-url("icons/import.svg");
+                    index: 2;
+                }
+                NavItem {
+                    text: "Zen 設定";
+                    icon: @image-url("icons/sliders.svg");
+                    index: 3;
+                }
+                NavItem {
+                    text: "Kobo";
+                    icon: @image-url("icons/device.svg");
+                    index: 4;
+                }
+                Rectangle { vertical-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 4px;
+                        background: AppState.connected ? Theme.success : Theme.tertiary;
+                    }
+                    Caption {
+                        text: AppState.connected ? "Kobo 已連線" : "Kobo 沒有連線";
+                        vertical-alignment: center;
+                    }
+                }
+                Caption { text: AppState.status; }
+                Rectangle { height: 6px; }
+                ActionButton {
+                    text: "重新讀取";
+                    has-icon: true;
+                    icon: @image-url("icons/refresh.svg");
+                    clicked => { AppState.reload(); }
+                }
+                ActionButton {
+                    text: "退出 Kobo";
+                    has-icon: true;
+                    icon: @image-url("icons/eject.svg");
+                    enabled: AppState.connected;
+                    clicked => { AppState.eject(); }
+                }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            if AppState.page == 0: LibraryPage { }
+            if AppState.page == 1: FieldsPage { }
+            if AppState.page == 2: ImportPage { }
+            if AppState.page == 3: SettingsPage { }
+            if AppState.page == 4: KoboPage { }
+        }
+    }
+    if AppState.dialog != DialogKind.none: Dialog {
+        width: root.width;
+        height: root.height;
+    }
+}

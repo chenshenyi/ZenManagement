@@ -13,6 +13,7 @@ use clap::{Args, Parser, Subcommand};
 
 use crate::actions::{self, Report};
 use crate::device::layout::DEFAULT_VOLUME;
+use crate::gui;
 use crate::problem::{Outcome, Problem};
 
 const ABOUT: &str = "管理 Kobo 上的 Zen 閱讀器（Kobo 以 USB 連線、掛載成磁碟時使用）";
@@ -26,8 +27,9 @@ pub const APPLY_HINT: &str = "加上 --apply 執行。";
 #[derive(Debug, Parser)]
 #[command(name = "zen-management", about = ABOUT, after_help = AFTER_HELP)]
 pub struct Cli {
+    /// 沒給時開視窗
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Debug, Args)]
@@ -115,7 +117,10 @@ pub fn print_report(report: Outcome<Report>) -> Outcome {
 }
 
 pub fn run(cli: &Cli) -> Outcome {
-    match &cli.command {
+    let Some(command) = &cli.command else {
+        return gui::run();
+    };
+    match command {
         Command::Migrate { volume, keep_shelves, apply } => {
             print_report(actions::migrate(&volume.volume, !keep_shelves, *apply))
         }
@@ -149,7 +154,7 @@ fn eject_kobo(volume: &Path, ignore_interrupted: bool) -> Outcome {
 
 fn paths(volume: &Path) -> Outcome {
     let locations = actions::locations(volume)?;
-    let (computer, kobo) = locations.split_at(3);
+    let (computer, kobo) = locations.split_at(2);
     let row = |(label, path): &(&str, String)| {
         let label = label.trim_start_matches("Zen 的");
         format!("  {label}{}{path}", "　".repeat(6usize.saturating_sub(label.chars().count())))

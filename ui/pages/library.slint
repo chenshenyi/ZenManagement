@@ -1,0 +1,167 @@
+// 書庫：搜尋與篩選、書的清單；右邊改選到的書的值、移除勾選的書
+
+import { CheckBox, ComboBox, ListView, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { ActionButton, ButtonStyle, Caption, Card, EmptyState, SearchField, SectionTitle } from "../widgets.slint";
+import { AppState } from "../state.slint";
+import { ValueEditor } from "../values.slint";
+
+component BookItem inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> checked;
+    in property <bool> selected;
+    callback picked();
+    callback toggled();
+    height: 54px;
+    border-radius: Theme.radius-small;
+    background: selected ? Theme.accent-soft : touch.has-hover ? Theme.card-hover : transparent;
+    accessible-role: list-item;
+    accessible-label: root.title;
+    accessible-item-selected: root.selected;
+    touch := TouchArea {
+        clicked => { root.picked(); }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 8px;
+        CheckBox {
+            checked: root.checked;
+            toggled => { root.toggled(); }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: Theme.font-body;
+                font-weight: 500;
+                overflow: elide;
+            }
+            if root.detail != "": Text {
+                text: root.detail;
+                color: Theme.secondary;
+                font-size: Theme.font-small;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+export component LibraryPage inherits HorizontalLayout {
+    padding: Theme.page-padding;
+    spacing: 18px;
+    VerticalLayout {
+        horizontal-stretch: 3;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            SearchField {
+                text <=> AppState.search;
+                placeholder: "搜尋書名、檔名或欄位值";
+                edited(text) => { AppState.search-edited(text); }
+            }
+            ComboBox {
+                width: 130px;
+                model: AppState.filter-fields;
+                current-index: AppState.filter-field;
+                selected => { AppState.filter-field-chosen(self.current-index); }
+            }
+            if AppState.filter-field > 0: ComboBox {
+                width: 150px;
+                model: AppState.filter-values;
+                current-index: AppState.filter-value;
+                selected => { AppState.filter-value-chosen(self.current-index); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: space-between;
+            Caption {
+                text: AppState.book-count;
+                vertical-alignment: center;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ActionButton {
+                    text: "全選";
+                    kind: ButtonStyle.ghost;
+                    clicked => { AppState.check-all(true); }
+                }
+                if AppState.checked-count > 0: ActionButton {
+                    text: "取消勾選";
+                    kind: ButtonStyle.ghost;
+                    clicked => { AppState.check-all(false); }
+                }
+                ActionButton {
+                    text: AppState.checked-count > 0 ? "移除勾選的 \{AppState.checked-count} 本…" : "移除這本…";
+                    kind: ButtonStyle.danger;
+                    enabled: AppState.checked-count > 0 || AppState.has-selection;
+                    clicked => { AppState.remove-books(); }
+                }
+            }
+        }
+        Card {
+            vertical-stretch: 1;
+            if AppState.books.length == 0: EmptyState {
+                icon: @image-url("../icons/book.svg");
+                title: AppState.connected ? "沒有書" : "Kobo 沒有連線";
+                message: AppState.connected ? "在「匯入」頁加入書，或在「Kobo」頁從原廠書庫搬過來。" : AppState.status;
+            }
+            ListView {
+                for book in AppState.books: BookItem {
+                    x: 4px;
+                    width: parent.width - 8px;
+                    title: book.title;
+                    detail: book.detail;
+                    checked: book.checked;
+                    selected: book.selected;
+                    picked => { AppState.pick-book(book.id); }
+                    toggled => { AppState.toggle-book(book.id); }
+                }
+            }
+        }
+    }
+    Card {
+        horizontal-stretch: 2;
+        min-width: 280px;
+        vertical-stretch: 1;
+        if !AppState.has-selection: EmptyState {
+            icon: @image-url("../icons/info.svg");
+            title: "選一本書";
+            message: "點左邊的書，在這裡改它的欄位值。";
+        }
+        if AppState.has-selection: VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            SectionTitle {
+                text: AppState.selected-title;
+                wrap: word-wrap;
+            }
+            Caption { text: AppState.selected-file; }
+            ScrollView {
+                vertical-stretch: 1;
+                ValueEditor {
+                    width: parent.width - 12px;
+                    rows <=> AppState.book-values;
+                }
+            }
+            Caption { text: "可多個的欄位用「、」或逗號分隔；清空就是拿掉。"; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                ActionButton {
+                    text: "還原";
+                    clicked => { AppState.revert-book(); }
+                }
+                ActionButton {
+                    text: "儲存…";
+                    kind: ButtonStyle.primary;
+                    clicked => { AppState.save-book(); }
+                }
+            }
+        }
+    }
+}

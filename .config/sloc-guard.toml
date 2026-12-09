@@ -3,7 +3,7 @@ version = "2"
 
 [scanner]
 gitignore = true
-exclude = ["**/.git/**", "**/.git", "**/target/**"]
+exclude = ["**/.git/**", "**/.git", "**/target/**", "**/.claude/worktrees/**"]
 
 [content]
 extensions = ["rs"]

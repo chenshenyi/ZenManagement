@@ -75,6 +75,8 @@ pub fn value_rows(fields: &[Field], values: &BTreeMap<String, Vec<Value>>) -> Ve
                 text: current.clone(),
                 hint: hint_of(field).into(),
                 multiple: field.multiple(),
+                chips: model(Vec::new()),
+                choices: model(Vec::new()),
                 mode: 0,
                 current,
             }

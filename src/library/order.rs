@@ -299,6 +299,17 @@ mod tests {
     }
 
     #[test]
+    fn fields_turned_off_drop_their_conditions() {
+        let mut session = session(&[]);
+        let mut filter = Filter::default();
+        filter.toggle("書櫃", "小說");
+        filter.toggle("集數", UNSET);
+        session.catalog.fields[0].filter = false;
+        filter.retain_fields(&session);
+        assert_eq!(filter.chosen().map(|(field, _)| field).collect::<Vec<_>>(), ["集數"], "不可篩選的條件拿掉");
+    }
+
+    #[test]
     fn options_start_with_unset_only_when_some_book_lacks_a_value() {
         let session = session(&[]);
         let options = filter_options(&session, &books(), "集數");

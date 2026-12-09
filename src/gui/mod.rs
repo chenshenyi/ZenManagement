@@ -49,6 +49,9 @@ fn connect_library(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_toggle_book, |gui, id: SharedString| library::toggle(&gui, &id));
     on!(gui, globals, on_check_all, |gui, check: bool| library::check_all(&gui, check));
     on!(gui, globals, on_save_book, |gui| library::save(&gui));
+    on!(gui, globals, on_value_chip, |gui, field: SharedString, value: SharedString, remove: bool, batch: bool| {
+        library::chips::pick(&gui, &field, &value, remove, batch);
+    });
     on!(gui, globals, on_revert_book, |gui| library::load_values(&gui));
     on!(gui, globals, on_remove_books, |gui| library::remove(&gui));
     on!(gui, globals, on_repair_books, |gui| library::repair(&gui));

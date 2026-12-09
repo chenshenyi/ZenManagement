@@ -42,12 +42,14 @@ pub struct Replacement {
     pub ink: Option<Value>,
 }
 
+/// 書檔備份的最上層：`<備份>/books/`
+pub fn backups_root(local: &Local) -> PathBuf {
+    local.backups.join(BOOKS_BACKUP_DIR)
+}
+
 /// 書檔備份到電腦的哪裡：`<備份>/books/<今天>/`
 pub fn backup_dir(local: &Local) -> PathBuf {
-    local
-        .backups
-        .join(BOOKS_BACKUP_DIR)
-        .join(Timestamp::now().to_zoned_datetime(TimeZone::system()).strftime(DATE_FORMAT).to_string())
+    backups_root(local).join(Timestamp::now().to_zoned_datetime(TimeZone::system()).strftime(DATE_FORMAT).to_string())
 }
 
 /// 讀 Zen 的 JSON（進度、筆跡）；沒有檔案是 None

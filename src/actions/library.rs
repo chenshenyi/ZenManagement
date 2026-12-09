@@ -177,15 +177,19 @@ pub fn repair_pdfs(volume: &Path, queries: &[String], apply: bool) -> Outcome<Re
     let mut replacements = Vec::new();
     let mut done = Vec::new();
     for book in &books {
-        let (replacement, optimized) = repaired(&session, book)?;
+        let result = repaired(&session, book, &local)?;
+        let optimized = result.optimized;
+        let from = result
+            .original
+            .map_or_else(String::new, |original| format!("（從電腦上的原檔 {} 重新修復）", display(&original)));
         done.push(format!(
-            "{}：{} 頁，{} → {}",
+            "{}：{} 頁，{} → {}{from}",
             book.file,
             optimized.pages,
             format_size(optimized.source_bytes),
             format_size(optimized.output_bytes)
         ));
-        replacements.push(replacement);
+        replacements.push(result.replacement);
     }
     let directory = replace(&session, &replacements, &local)?;
     let mut finished = done;

@@ -7,16 +7,16 @@
 - **從 Kobo 搬移**（`migrate`）：Kobo 原廠書庫裡側載的 EPUB、PDF 複製到 Zen 的書庫，書名、作者、系列與書櫃寫成 Zen 的自訂欄位，
   然後把 Kobo 的書櫃標記刪除（`--keep-shelves` 不動書櫃）。原本的書檔不動；可以重跑，已搬過的書會略過。
 - **書庫**：自訂欄位（`fields`：新增、改名、刪除、改型別或單複數、顯示方式與順序）、
-  列出書（`books`；視窗裡可以跟 Zen 一樣排序、多值篩選）、改書的值（`set`；勾選多本一次改：`set-batch`）、移除書（`remove`，書檔移到電腦的 `~/zen-removed/`）、
-  修復掃描的 PDF（`repair-pdf`：拉正歪斜、去掉掃描的陰影、重畫五線譜的線（斷掉、只剩點點的也補回）、裁白邊、拉開對比、銳利化）、重新產生小說（`rebuild-novel`：照新的切章節規則重切）；
-  兩者都把原檔備份到電腦，閱讀進度與筆跡跟著搬。
+  列出書（`books`；視窗裡可以跟 Zen 一樣排序、篩選）、改書的值（`set`；多本一次改：`set-batch`）、移除書（`remove`，書檔移到電腦的 `~/zen-removed/`）。
   沒有內建的書名、作者欄位，全部由你定義；Zen 依這些欄位顯示、排序、篩選。
+- **修復掃描的 PDF**（`repair-pdf`：拉正歪斜、去掉陰影、重畫五線譜的線、裁白邊、拉開對比）與**重新產生小說**（`rebuild-novel`：照新的切章節規則重切）：
+  原檔備份到電腦，閱讀進度與筆跡跟著搬。
 - **匯入書**（`import`）：EPUB、PDF（可選最佳化成 Sage 螢幕大小的灰階圖，或修復掃描）、TXT（自動判斷編碼、簡轉繁、轉成 EPUB）直接放進 Zen 的書庫，
   可同時指定欄位值；不用退出重新連線。
 - **螢幕保護**（`screensaver`）：加入 PNG、JPEG 當 Zen 的休眠畫面（轉成灰階、Sage 螢幕大小的 PNG），移除的移到電腦的 `~/zen-removed/`。
-- **Zen 的設定**（`settings`）：字級、行高、段距、留白、筆粗、重刷頻率、方向、自動休眠與先關前光的時間、閱讀時下方的按鈕（例如把旋轉換成翻轉）、前光、書庫排序（篩選在 Zen 上勾選）；檢查範圍後才寫，不認得的鍵保留。
+- **Zen 的設定**（`settings`）：字級、行高、段距、留白、筆粗、重刷頻率、方向、自動休眠與先關前光的時間、閱讀時下方的按鈕（例如把旋轉換成翻轉）、前光、書庫排序（篩選在 Zen 上勾選）。
 - **安裝 Zen**（`install-zen`）：安裝或更新 Kobo 上的 Zen（只支援 Kobo Sage）；Kobo 上沒有 NickelMenu 時一起裝（下載官方 release 的安裝檔，退出 USB 後 Kobo 自己安裝並重新開機）。韌體更新後「Zen」按鈕不見時用「重新安裝 NickelMenu」（`install-nickelmenu`）。
-  預設下載 [Zen 最新的 release](https://github.com/chenshenyi/Zen/releases/latest)，下載不到時視窗改用 .app 打包時內建的；命令列可用 `--bundled` 或 `--from <Zen repo>/target/zen-dist`。
+  預設下載 [Zen 最新的 release](https://github.com/chenshenyi/Zen/releases/latest)，下載不到時視窗改用 .app 打包時內建的。
 - **清理**（`clean`）：刪掉 macOS 在 Kobo 上留下的 `._*`、`.DS_Store`、Finder 垃圾桶與 Spotlight 索引，並停止索引。
 - **退出**（`eject`）：安全退出 Kobo。
 
@@ -24,7 +24,7 @@
 
 ## 安裝與使用
 
-需要 [mise](https://mise.jdx.dev/)，以及放在旁邊的 [Zen](https://github.com/chenshenyi/Zen) repo（打包時一起放進 app）：
+需要 [mise](https://mise.jdx.dev/)，以及放在旁邊（`../Zen`，或用 `ZEN_REPO` 指定）的 [Zen](https://github.com/chenshenyi/Zen) repo（打包時一起放進 app）：
 
 ```sh
 mise trust && mise install
@@ -43,17 +43,21 @@ mise run zen -- eject
 
 ## 備份與檔案位置
 
-- 寫入 Kobo 前，原本的檔案先備份到 `~/.local/share/zen-management/backups/`（`db/` 是 Kobo 的資料庫、`catalog/` 是 Zen 的書目），
-  各保留最近 20 份。`zen-management paths` 列出所有位置。
+- 寫入 Kobo 前，原本的檔案先備份到 `~/.local/share/zen-management/backups/`：`db/` 是 Kobo 原廠資料庫、`catalog/` 是 Zen 的書目、
+  `settings/` 是 Zen 的設定，各保留最近 20 份；`books/` 是修復 PDF、重新產生小說前的原檔，不會自動刪。
+- 從 Kobo 移除的書與螢幕保護圖放 `~/zen-removed/<日期>/`，不會自動刪。
+- `zen-management paths` 列出所有位置。
 - Zen 的書與書目在 Kobo 的 `.local/share/zen/`（隱藏資料夾，Kobo 原廠書庫看不到）。
 
 ## 已知限制
 
+- Zen 只支援 Kobo Sage（安裝 Zen 會檢查機型；PDF 最佳化、螢幕保護圖也照 Sage 的螢幕大小）。
 - Zen 只讀 EPUB 與 PDF；其他格式（CBZ、TXT…）搬移時略過，TXT 用 `import` 轉成 EPUB。
 - 匯入 TXT 時簡轉繁要裝 OpenCC（`mise install` 會裝）；TXT 轉成 Zen 的文字 EPUB 不用其他工具。
 - 書城買的書（有 DRM）不搬。
 - 重新產生小說只做純文字的 EPUB：有圖的書（插圖、漫畫）不做，原本的排版（粗體、字型、CSS）不保留。
 - PDF 最佳化或修復掃描後每頁是圖，不能選字、搜尋；修復只拉正 ±5° 以內的歪斜，也不能把太糊的掃描變回清楚的原稿；再修復一次會用電腦上備份的原檔（找不到時修復過的圖再修會變差）。
+- 備份的原檔（`backups/books/`）與 `~/zen-removed/` 不會自動清，會一直變大；`books/` 是再修復時要用的原檔，確定不再修復才刪。
 - Kobo 的書櫃標記刪除後，Kobo 連上網路時會把刪除同步到 Kobo 帳號。
 - NickelMenu 是第三方的 Kobo 外掛（裝進 Kobo 的系統分割區），Kobo 改版後可能要等 NickelMenu 更新才能用；這個 app 裝的是固定版本（目前 v0.6.0）。
 
@@ -61,6 +65,5 @@ mise run zen -- eject
 
 MIT（見 [LICENSE](LICENSE)）。
 
-**Slint 的標示**：視窗介面用 [Slint](https://slint.dev/) 建置。依 Slint 的 Royalty-free License 使用時，
-必須在 app 裡顯示 Slint 的標示（`AboutSlint` 元件），所以**「Kobo」頁底部的 `AboutSlint` 不可移除**
-（本專案的 MIT 授權只涵蓋這個 repo 的程式碼，不改變 Slint 本身的授權條件）。條款見 [slint.dev/terms-and-conditions](https://slint.dev/terms-and-conditions)。
+視窗介面用 [Slint](https://slint.dev/) 建置，依 Slint 的 Royalty-free License 使用（app 的「Kobo」頁底部有 Slint 的標示）；
+MIT 授權只涵蓋這個 repo 的程式碼，不改變 Slint 本身的授權條件。條款見 [slint.dev/terms-and-conditions](https://slint.dev/terms-and-conditions)。

@@ -45,7 +45,7 @@ body:
     id: version
     attributes:
       label: 版本
-      description: commit（`git rev-parse --short HEAD`，或檢查模式 ⌘⇧I 複製的資訊裡的版本）
+      description: commit（`git rev-parse --short HEAD`）
     validations:
       required: true
   - type: input

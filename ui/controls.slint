@@ -1,4 +1,4 @@
-// 選擇類的控制項：下拉選單、開關、加減鈕。外觀跟 TextField 一致（Theme 的輸入框底色、邊框、圓角），
+// 選擇類的控制項：下拉選單、勾選框、開關、加減鈕。外觀跟 TextField 一致（Theme 的輸入框底色、邊框、圓角），
 // 不用 std-widgets 的 ComboBox：cupertino 樣式的選單跟其他自己畫的元件不搭，深色模式也不能換色
 
 import { ScrollView } from "std-widgets.slint";
@@ -156,6 +156,90 @@ export component Select inherits Rectangle {
                     }
                 }
             }
+        }
+    }
+}
+
+// 勾選框：用法同 std-widgets 的 CheckBox（text、checked、enabled、toggled）。方框跟輸入框同樣的底色與邊框，
+// 勾選時塗主色、白色打勾，跟開關、選單一致；點文字也能勾，空白鍵切換
+export component CheckBox inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled();
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.flip(); }
+    forward-focus: keys;
+    min-height: 20px;
+    vertical-stretch: 0;
+    // 預設只佔方框加文字的寬度（Rectangle 預設會撐滿，清單裡會把書名擠到右邊）
+    horizontal-stretch: 0;
+    opacity: root.enabled ? 1 : 0.5;
+    function flip() {
+        if root.enabled {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+    // 鍵盤焦點放在最底下：放在 TouchArea 上面會把點擊吃掉，勾不起來
+    keys := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == " " {
+                root.flip();
+                return accept;
+            }
+            reject
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Rectangle {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 4px;
+            background: root.checked ? (touch.pressed ? Theme.accent.darker(0.15) : Theme.accent) : Theme.input;
+            border-width: root.checked ? 0px : 1px;
+            border-color: touch.has-hover && root.enabled ? Theme.accent : Theme.input-border;
+            animate background { duration: 100ms; }
+            if root.checked: Icon {
+                icon: @image-url("icons/check.svg");
+                tint: Theme.on-accent;
+                size: 11px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+            // 取得焦點時外圈的光暈（同輸入框）
+            if keys.has-focus: Rectangle {
+                x: -3px;
+                y: -3px;
+                width: parent.width + 6px;
+                height: parent.height + 6px;
+                border-radius: parent.border-radius + 3px;
+                border-width: 3px;
+                border-color: Theme.accent-soft;
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.font-body;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            keys.focus();
+            root.flip();
         }
     }
 }

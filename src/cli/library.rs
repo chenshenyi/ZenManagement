@@ -309,12 +309,8 @@ fn mode(add: bool, remove: bool, values: &[String]) -> Outcome<Mode> {
 
 pub fn set_values(args: &SetArgs) -> Outcome {
     let mode = mode(args.add, args.remove, &args.values)?;
-    let values = vec![(args.field.clone(), args.values.clone())];
-    print_report(edit(
-        &args.volume.volume,
-        &Edit::SetValues { book: args.book.clone(), mode, values },
-        args.apply.apply,
-    ))
+    let changes = vec![BatchChange { field: args.field.clone(), mode, values: args.values.clone() }];
+    print_report(edit(&args.volume.volume, &Edit::SetValues { book: args.book.clone(), changes }, args.apply.apply))
 }
 
 pub fn set_batch(args: &SetBatchArgs) -> Outcome {

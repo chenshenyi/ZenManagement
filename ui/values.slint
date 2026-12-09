@@ -1,19 +1,33 @@
-// 一組欄位值的輸入框（書的值、匯入時每本都寫的值）
+// 一組欄位值的輸入框（書的值、匯入時每本都寫的值）；`modes` 打開時可多個的欄位多一個「取代／加上／拿掉」選單
 
 import { Theme } from "theme.slint";
+import { Select } from "controls.slint";
 import { Field, TextField } from "widgets.slint";
 import { ValueRow } from "state.slint";
 
 export component ValueEditor inherits VerticalLayout {
     in-out property <[ValueRow]> rows;
+    in property <bool> modes;
     spacing: 12px;
     alignment: start;
     for row[index] in root.rows: Field {
-        label: row.field;
-        TextField {
-            text: row.text;
-            placeholder: row.hint;
-            edited(value) => { root.rows[index].text = value; }
+        label: row.mode == 0 ? row.field : "\{row.field}（目前：\{row.current == "" ? "（空）" : row.current}）";
+        HorizontalLayout {
+            spacing: 8px;
+            if root.modes && row.multiple: Select {
+                width: 90px;
+                model: ["取代", "加上", "拿掉"];
+                current-index: row.mode;
+                selected => {
+                    root.rows[index].mode = self.current-index;
+                    root.rows[index].text = self.current-index == 0 ? row.current : "";
+                }
+            }
+            TextField {
+                text: row.text;
+                placeholder: row.hint;
+                edited(value) => { root.rows[index].text = value; }
+            }
         }
     }
     if root.rows.length == 0: Text {

@@ -41,7 +41,6 @@ export struct FilterChip {
     text: string,
 }
 
-// 輸入欄位值的一列（書的值、匯入時的值）
 // 書庫頁右邊「書籤與跳轉」的一列；key 是 b1、j1（命令列 marks 的編號），name 是跳轉標記的名稱（可以改）
 export struct MarkRow {
     key: string,
@@ -53,10 +52,16 @@ export struct MarkRow {
     checked: bool,
 }
 
+// 輸入欄位值的一列（書的值、匯入時的值）
+// mode：0 取代、1 加上、2 拿掉（只有可多個的欄位能選，`ValueEditor` 的 `modes` 打開時）
 export struct ValueRow {
     field: string,
     text: string,
     hint: string,
+    multiple: bool,
+    mode: int,
+    // 讀到的值；切回「取代」時放回輸入框
+    current: string,
 }
 
 // 批次編輯的一個欄位；mode：0 不改、1 設定為、2 加上、3 拿掉、4 清空（單一值的欄位沒有加上、拿掉：選單是 不改／設定為／清空）

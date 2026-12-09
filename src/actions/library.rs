@@ -29,11 +29,10 @@ pub enum Edit {
         name: String,
         change: Change,
     },
-    /// 一本書的一或多個欄位（視窗只送有改的欄位；值跟原本一樣時是錯誤）
+    /// 一本書的一或多個欄位，每個欄位各自取代、加上或拿掉（視窗只送有改的欄位；值跟原本一樣時是錯誤）
     SetValues {
         book: String,
-        mode: Mode,
-        values: Vec<(String, Vec<String>)>,
+        changes: Vec<BatchChange>,
     },
     /// 批次編輯：多本書的一或多個欄位，每個欄位各自取代、加上或拿掉。已經是這個值的書略過；
     /// 任何一本有問題（找不到、值不合）就整批不改，一次列出全部問題；有書對不到時算參數有誤（`Usage`）
@@ -43,7 +42,7 @@ pub enum Edit {
     },
 }
 
-/// 批次編輯的一個欄位：怎麼改、給的值（`Replace` 不給值就是清空）
+/// 改一個欄位：怎麼改、給的值（`Replace` 不給值就是清空）
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BatchChange {
     pub field: String,
@@ -127,13 +126,15 @@ fn change(session: &Session, catalog: &mut Catalog, edit: &Edit) -> Outcome<Vec<
         Edit::RenameField { from, to } => refused(fields::rename(catalog, from, to).map(|line| vec![line])),
         Edit::DeleteField(name) => refused(fields::delete(catalog, name).map(|line| vec![line])),
         Edit::ChangeField { name, change } => refused(fields::change(catalog, name, *change)),
-        Edit::SetValues { book, mode, values } => {
+        Edit::SetValues { book, changes } => {
             let book = session.find(book)?;
             let index = Session::entry_index(catalog, &book);
-            if values.is_empty() {
+            if changes.is_empty() {
                 return Err(Problem::Refused("值沒有改變".to_owned()));
             }
-            refused(values.iter().map(|(field, raw)| set(catalog, index, field, *mode, raw)).collect())
+            refused(
+                changes.iter().map(|change| set(catalog, index, &change.field, change.mode, &change.values)).collect(),
+            )
         }
         Edit::SetBatch { books, changes } => set_batch(session, catalog, books, changes),
     }
@@ -377,7 +378,6 @@ mod tests {
     #[test]
     fn unmatched_book_is_a_usage_problem_but_bad_values_are_refused() {
         let (_root, session) = session();
-        let values = |field: &str, raw: &str| vec![(field.to_owned(), vec![raw.to_owned()])];
         let cases = [
             ("沒有這本", "書櫃", "小說", EXIT_USAGE),
             (".epub", "書櫃", "小說", EXIT_USAGE),
@@ -386,7 +386,7 @@ mod tests {
         ];
         for (book, field, raw, expected) in cases {
             let mut catalog = catalog(&session);
-            let edit = Edit::SetValues { book: book.to_owned(), mode: Mode::Replace, values: values(field, raw) };
+            let edit = Edit::SetValues { book: book.to_owned(), changes: vec![change(field, Mode::Replace, &[raw])] };
             let problem = super::change(&session, &mut catalog, &edit).unwrap_err();
             assert_eq!(problem.exit_code(), expected, "{book} {field}={raw}：{problem:?}");
             let batch = Edit::SetBatch { books: books(&[book]), changes: vec![change(field, Mode::Replace, &[raw])] };

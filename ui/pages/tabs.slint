@@ -1,6 +1,6 @@
-// 設定頁裡獨立的一塊：Zen 閱讀時下方的按鈕。勾選要顯示的，用 ↑↓ 排由左到右的順序，上面是預覽
+// 設定頁裡獨立的一塊：Zen 閱讀時下方的按鈕。勾選要顯示的，拖把手排由左到右的順序，上面是預覽
 
-import { CheckBox } from "../controls.slint";
+import { CheckBox, DragHandle, DragList } from "../controls.slint";
 import { Theme } from "../theme.slint";
 import { ActionButton, ButtonStyle, Caption, Card, SectionTitle } from "../widgets.slint";
 import { AppState } from "../state.slint";
@@ -25,7 +25,7 @@ component PreviewTab inherits Rectangle {
 export component TabButtonsSection inherits VerticalLayout {
     spacing: 10px;
     SectionTitle { text: "閱讀時下方的按鈕"; }
-    Caption { text: "在 Zen 裡點書頁中間時，下方分頁列的按鈕。勾選要顯示的，用 ↑↓ 排順序（上面的在左邊）；「翻轉」是上下顛倒，「旋轉」每次轉 90 度。"; }
+    Caption { text: "在 Zen 裡點書頁中間時，下方分頁列的按鈕。勾選要顯示的，拖左邊的把手排順序（上面的在左邊）；「翻轉」是上下顛倒，「旋轉」每次轉 90 度。"; }
     Card {
         VerticalLayout {
             padding: 12px;
@@ -40,30 +40,35 @@ export component TabButtonsSection inherits VerticalLayout {
                     text: tab.label;
                 }
             }
-            for tab[index] in AppState.tab-buttons: HorizontalLayout {
-                height: 34px;
-                spacing: 8px;
-                CheckBox {
-                    horizontal-stretch: 1;
-                    text: tab.label;
-                    checked: tab.on;
-                    toggled => { AppState.tab-buttons[index].on = self.checked; }
-                }
-                ActionButton {
-                    text: "↑";
-                    min-width: 32px;
-                    kind: ButtonStyle.ghost;
-                    enabled: index > 0;
-                    y: (parent.height - self.height) / 2;
-                    clicked => { AppState.tab-move(index, -1); }
-                }
-                ActionButton {
-                    text: "↓";
-                    min-width: 32px;
-                    kind: ButtonStyle.ghost;
-                    enabled: index < AppState.tab-buttons.length - 1;
-                    y: (parent.height - self.height) / 2;
-                    clicked => { AppState.tab-move(index, 1); }
+            list := DragList {
+                count: AppState.tab-buttons.length;
+                pitch: 42px;
+                gap: 8px;
+                top: 0px;
+                reorder(from, to) => { AppState.tab-reorder(from, to); }
+                VerticalLayout {
+                    spacing: 8px;
+                    for tab[index] in AppState.tab-buttons: HorizontalLayout {
+                        height: 34px;
+                        spacing: 8px;
+                        opacity: list.from == index ? 0.5 : 1;
+                        DragHandle {
+                            label: tab.label;
+                            moved(distance) => { list.drag(index, distance); }
+                            dropped(distance) => { list.drop(index, distance); }
+                            step(delta) => {
+                                if index + delta >= 0 && index + delta < AppState.tab-buttons.length {
+                                    AppState.tab-reorder(index, index + delta);
+                                }
+                            }
+                        }
+                        CheckBox {
+                            horizontal-stretch: 1;
+                            text: tab.label;
+                            checked: tab.on;
+                            toggled => { AppState.tab-buttons[index].on = self.checked; }
+                        }
+                    }
                 }
             }
             if AppState.tab-buttons.length == 0: Text {

@@ -201,7 +201,8 @@ export global AppState {
     callback field-kind(string, int);
     callback field-multiple(string, bool);
     callback field-show(string, int);
-    callback field-move(string, int);
+    // 把欄位移到第幾個（從 0 算，拿掉原本那個之後的位置）
+    callback field-reorder(string, int);
 
     callback import-add-files();
     callback import-remove-file(int);
@@ -215,7 +216,8 @@ export global AppState {
     callback settings-revert();
     callback setting-reset(string);
     callback setting-step(int, int);
-    callback tab-move(int, int);
+    // 把第幾個按鈕移到第幾個（從 0 算）
+    callback tab-reorder(int, int);
     callback tabs-save();
     callback tabs-reset();
 

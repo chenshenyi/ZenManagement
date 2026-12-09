@@ -1,8 +1,8 @@
-// 自訂欄位：型別、可不可以多個值、怎麼顯示、順序；改名、刪除、新增。每個改動都先確認再寫。
+// 自訂欄位：型別、可不可以多個值、怎麼顯示、順序（拖左邊的把手）；改名、刪除、新增。每個改動都先確認再寫。
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { CheckBox, Select } from "../controls.slint";
+import { CheckBox, DragList, DragHandle, Select } from "../controls.slint";
 import { ActionButton, ButtonStyle, Caption, Card, Field, SectionTitle, TextField } from "../widgets.slint";
 import { AppState, FieldRow } from "../state.slint";
 
@@ -13,16 +13,26 @@ export global FieldChoices {
 
 component FieldItem inherits Rectangle {
     in property <FieldRow> field;
-    in property <bool> first;
-    in property <bool> last;
+    // 正在被拖曳（淡一點，輔助線標出會放到哪）
+    in property <bool> dragged;
+    callback drag-moved(length);
+    callback drag-dropped(length);
+    callback step(int);
     height: 52px;
     border-radius: Theme.radius-small;
-    background: Theme.card;
+    background: root.dragged ? Theme.field : Theme.card;
+    opacity: root.dragged ? 0.6 : 1;
     HorizontalLayout {
-        padding-left: 12px;
+        padding-left: 4px;
         padding-right: 12px;
         spacing: 10px;
         alignment: stretch;
+        DragHandle {
+            label: root.field.name;
+            moved(distance) => { root.drag-moved(distance); }
+            dropped(distance) => { root.drag-dropped(distance); }
+            step(delta) => { root.step(delta); }
+        }
         // 只有名稱會伸縮；其他元件都是固定寬度，勾選、改名時名稱的寬度不變
         name := TextField {
             min-width: 140px;
@@ -65,22 +75,6 @@ component FieldItem inherits Rectangle {
             vertical-alignment: center;
         }
         ActionButton {
-            text: "↑";
-            min-width: 32px;
-            kind: ButtonStyle.ghost;
-            enabled: !root.first;
-            y: (parent.height - self.height) / 2;
-            clicked => { AppState.field-move(root.field.name, -1); }
-        }
-        ActionButton {
-            text: "↓";
-            min-width: 32px;
-            kind: ButtonStyle.ghost;
-            enabled: !root.last;
-            y: (parent.height - self.height) / 2;
-            clicked => { AppState.field-move(root.field.name, 1); }
-        }
-        ActionButton {
             text: "刪除…";
             kind: ButtonStyle.danger;
             y: (parent.height - self.height) / 2;
@@ -99,19 +93,32 @@ export component FieldsPage inherits VerticalLayout {
     Card {
         vertical-stretch: 1;
         ScrollView {
-            VerticalLayout {
-                padding: 8px;
-                spacing: 4px;
-                alignment: start;
-                for row[index] in AppState.fields: FieldItem {
-                    field: row;
-                    first: index == 0;
-                    last: index == AppState.fields.length - 1;
-                }
-                if AppState.fields.length == 0: Text {
-                    text: AppState.connected ? "還沒有自訂欄位，在下面新增。" : "Kobo 沒有連線。";
-                    color: Theme.secondary;
-                    font-size: Theme.font-body;
+            list := DragList {
+                count: AppState.fields.length;
+                pitch: 56px;
+                gap: 4px;
+                top: 8px;
+                reorder(from, to) => { AppState.field-reorder(AppState.fields[from].name, to); }
+                VerticalLayout {
+                    padding: 8px;
+                    spacing: 4px;
+                    alignment: start;
+                    for row[index] in AppState.fields: FieldItem {
+                        field: row;
+                        dragged: list.from == index;
+                        drag-moved(distance) => { list.drag(index, distance); }
+                        drag-dropped(distance) => { list.drop(index, distance); }
+                        step(delta) => {
+                            if index + delta >= 0 && index + delta < AppState.fields.length {
+                                AppState.field-reorder(row.name, index + delta);
+                            }
+                        }
+                    }
+                    if AppState.fields.length == 0: Text {
+                        text: AppState.connected ? "還沒有自訂欄位，在下面新增。" : "Kobo 沒有連線。";
+                        color: Theme.secondary;
+                        font-size: Theme.font-body;
+                    }
                 }
             }
         }

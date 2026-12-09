@@ -149,17 +149,16 @@ fn tab_rows(settings: Option<&Settings>) -> Vec<TabRow> {
     shown.map(|choice| row(choice, true)).chain(hidden.map(|choice| row(choice, false))).collect()
 }
 
-/// ↑↓：跟上一個或下一個對調
-pub fn move_tab(gui: &Rc<Gui>, index: i32, delta: i32) {
+/// 拖曳排序：把第 `from` 個按鈕移到第 `to` 個（從 0 算）；儲存時才寫
+pub fn reorder_tab(gui: &Rc<Gui>, from: i32, to: i32) {
     let globals = gui.globals();
     let mut tabs: Vec<TabRow> = globals.get_tab_buttons().iter().collect();
-    let (Ok(from), Some(to)) =
-        (usize::try_from(index), index.checked_add(delta).and_then(|to| usize::try_from(to).ok()))
-    else {
+    let (Ok(from), Ok(to)) = (usize::try_from(from), usize::try_from(to)) else {
         return;
     };
-    if from < tabs.len() && to < tabs.len() {
-        tabs.swap(from, to);
+    if from < tabs.len() && to < tabs.len() && from != to {
+        let tab = tabs.remove(from);
+        tabs.insert(to, tab);
         globals.set_tab_buttons(model(tabs));
     }
 }

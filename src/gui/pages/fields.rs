@@ -89,21 +89,19 @@ pub fn set_show(gui: &Rc<Gui>, name: &str, show: i32) {
     change(gui, name, Change { show: Some(show_of(show)), ..Change::default() });
 }
 
-/// 往前（-1）或往後（1）移一格
-pub fn shift(gui: &Rc<Gui>, name: &str, delta: i32) {
+/// 拖曳排序：把欄位移到第 `to` 個（從 0 算）；位置沒變時不做
+pub fn reorder(gui: &Rc<Gui>, name: &str, to: i32) {
     let index = gui
         .state
         .borrow()
         .session
         .as_ref()
         .and_then(|session| session.catalog.fields.iter().position(|field| field.name == name));
-    let Some(index) = index else {
+    let (Some(index), Ok(to)) = (index, usize::try_from(to)) else {
         return;
     };
-    // 位置從 1 開始
-    let position = if delta < 0 { index } else { index + 2 };
-    if position == 0 {
-        return;
+    if index != to {
+        // 位置從 1 開始
+        change(gui, name, Change { position: Some(to + 1), ..Change::default() });
     }
-    change(gui, name, Change { position: Some(position), ..Change::default() });
 }

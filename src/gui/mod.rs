@@ -68,7 +68,7 @@ fn connect_fields(gui: &Rc<Gui>, globals: &AppState<'_>) {
         fields::set_multiple(&gui, &name, multiple);
     });
     on!(gui, globals, on_field_show, |gui, name: SharedString, show: i32| fields::set_show(&gui, &name, show));
-    on!(gui, globals, on_field_move, |gui, name: SharedString, delta: i32| fields::shift(&gui, &name, delta));
+    on!(gui, globals, on_field_reorder, |gui, name: SharedString, to: i32| fields::reorder(&gui, &name, to));
 }
 
 fn connect_others(gui: &Rc<Gui>, globals: &AppState<'_>) {
@@ -82,7 +82,7 @@ fn connect_others(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_settings_revert, |gui| settings::load(&gui));
     on!(gui, globals, on_setting_reset, |gui, key: SharedString| settings::reset(&gui, &key));
     on!(gui, globals, on_setting_step, |gui, index: i32, delta: i32| settings::step(&gui, index, delta));
-    on!(gui, globals, on_tab_move, |gui, index: i32, delta: i32| settings::move_tab(&gui, index, delta));
+    on!(gui, globals, on_tab_reorder, |gui, from: i32, to: i32| settings::reorder_tab(&gui, from, to));
     on!(gui, globals, on_tabs_save, |gui| settings::save_tabs(&gui));
     on!(gui, globals, on_tabs_reset, |gui| settings::reset(&gui, "tabs"));
     on!(gui, globals, on_install_zen, |gui| kobo::install(&gui));

@@ -71,13 +71,16 @@ mod tests {
         fs::create_dir_all(directory.path().join(".kobo")).unwrap();
         let layout = Layout::of(directory.path());
         fs::create_dir_all(&layout.config).unwrap();
-        fs::write(layout.settings(), "future-key = 1\n\n[filter]\nauthor = [\"x\"]\n").unwrap();
+        fs::write(layout.settings(), "future-key = 1\n\n[light]\nschedule = [\"x\"]\n\n[filter]\nauthor = [\"y\"]\n")
+            .unwrap();
         let remove = |name: &str| change(directory.path(), &[(name.to_owned(), None)], false);
-        let preview = remove("filter.author").unwrap();
-        assert_eq!(preview.lines, vec!["filter.author [\"x\"] → （移除，不認得的鍵）".to_owned()]);
+        let preview = remove("light.schedule").unwrap();
+        assert_eq!(preview.lines, vec!["light.schedule [\"x\"] → （移除，不認得的鍵）".to_owned()]);
         assert!(remove("future-key").unwrap().pending);
-        let missing = remove("nothing").unwrap_err();
-        assert!(matches!(missing, Problem::Usage(ref reason) if reason.contains("nothing")), "{missing:?}");
+        for name in ["nothing", "filter.author", "filter"] {
+            let refused = remove(name).unwrap_err();
+            assert!(matches!(refused, Problem::Usage(ref reason) if reason.contains(name)), "{name}：{refused:?}");
+        }
         let set = change(directory.path(), &[("future-key".to_owned(), Some("2".to_owned()))], false);
         assert!(matches!(set, Err(Problem::Usage(_))), "不認得的鍵不能設定：{set:?}");
     }

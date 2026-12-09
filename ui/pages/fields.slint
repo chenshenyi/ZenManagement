@@ -1,7 +1,8 @@
 // 自訂欄位：型別、可不可以多個值、怎麼顯示、順序；改名、刪除、新增。每個改動都先確認再寫。
 
-import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
+import { CheckBox, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
+import { Select } from "../controls.slint";
 import { ActionButton, ButtonStyle, Caption, Card, Field, SectionTitle, TextField } from "../widgets.slint";
 import { AppState, FieldRow } from "../state.slint";
 
@@ -39,7 +40,7 @@ component FieldItem inherits Rectangle {
             y: (parent.height - self.height) / 2;
             clicked => { AppState.field-rename(root.field.name, name.text); }
         }
-        ComboBox {
+        Select {
             width: 90px;
             model: FieldChoices.kinds;
             current-index: root.field.kind;
@@ -52,7 +53,7 @@ component FieldItem inherits Rectangle {
             checked: root.field.multiple;
             toggled => { AppState.field-multiple(root.field.name, self.checked); }
         }
-        ComboBox {
+        Select {
             width: 100px;
             model: FieldChoices.shows;
             current-index: root.field.show;
@@ -126,7 +127,7 @@ export component FieldsPage inherits VerticalLayout {
             }
             Field {
                 label: "型別";
-                new-kind := ComboBox {
+                new-kind := Select {
                     width: 90px;
                     model: FieldChoices.kinds;
                 }
@@ -138,7 +139,7 @@ export component FieldsPage inherits VerticalLayout {
             }
             Field {
                 label: "顯示";
-                new-show := ComboBox {
+                new-show := Select {
                     width: 100px;
                     model: FieldChoices.shows;
                     current-index: 2;

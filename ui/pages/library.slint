@@ -1,7 +1,8 @@
 // 書庫：搜尋與篩選、書的清單；右邊改選到的書的值（勾選兩本以上時是批次編輯）、移除勾選的書
 
-import { CheckBox, ComboBox, ListView, ScrollView } from "std-widgets.slint";
+import { CheckBox, ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
+import { Select } from "../controls.slint";
 import { ActionButton, ButtonStyle, Caption, Card, EmptyState, SearchField, SectionTitle } from "../widgets.slint";
 import { AppState } from "../state.slint";
 import { ValueEditor } from "../values.slint";
@@ -64,13 +65,13 @@ export component LibraryPage inherits HorizontalLayout {
                 placeholder: "搜尋書名、檔名或欄位值";
                 edited(text) => { AppState.search-edited(text); }
             }
-            ComboBox {
+            Select {
                 width: 130px;
                 model: AppState.filter-fields;
                 current-index: AppState.filter-field;
                 selected => { AppState.filter-field-chosen(self.current-index); }
             }
-            if AppState.filter-field > 0: ComboBox {
+            if AppState.filter-field > 0: Select {
                 width: 150px;
                 model: AppState.filter-values;
                 current-index: AppState.filter-value;

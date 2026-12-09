@@ -183,7 +183,7 @@ export component LibraryPage inherits HorizontalLayout {
             ScrollView {
                 vertical-stretch: 1;
                 // 內容高度要明講，不然捲動範圍是 0（內容被裁掉卻捲不動）
-                viewport-height: batch-editor.preferred-height;
+                content-height: batch-editor.preferred-height;
                 batch-editor := BatchEditor {
                     width: parent.width - 12px;
                     rows <=> AppState.batch-values;
@@ -227,7 +227,7 @@ export component LibraryPage inherits HorizontalLayout {
             if AppState.detail-tab == 1: ScrollView {
                 vertical-stretch: 1;
                 // 內容高度要明講，不然捲動範圍是 0（內容被裁掉卻捲不動）
-                viewport-height: mark-list.preferred-height;
+                content-height: mark-list.preferred-height;
                 mark-list := MarkList {
                     width: parent.width - 12px;
                     rows <=> AppState.book-marks;
@@ -251,7 +251,7 @@ export component LibraryPage inherits HorizontalLayout {
             if AppState.detail-tab == 0: ScrollView {
                 vertical-stretch: 1;
                 // 內容高度要明講，不然捲動範圍是 0（內容被裁掉卻捲不動）
-                viewport-height: value-editor.preferred-height;
+                content-height: value-editor.preferred-height;
                 value-editor := ValueEditor {
                     width: parent.width - 12px;
                     modes: true;

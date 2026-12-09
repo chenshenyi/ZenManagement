@@ -2,7 +2,7 @@
 # 打包成「Zen 管理.app」。
 #
 #     packaging/package.sh            安裝到 ~/Applications（mise run package）
-#     packaging/package.sh release    壓成 target/release/Zen-Management-<版本>-macos-arm64.zip（mise run release）
+#     packaging/package.sh release    壓成 target/release/Zen-Management-macos-arm64.zip（mise run release 的 packaging/release.sh 呼叫）
 #
 # 1. 從 packaging/icon.svg 產生各尺寸 PNG，iconutil 合成 AppIcon.icns
 # 2. cargo bundle 產生 .app，再把 Zen 的發佈檔（Zen repo 的 mise run build，位置用 ZEN_REPO 指定、預設 ../Zen）
@@ -79,9 +79,8 @@ for local_text in "$PWD" "$HOME" "$(id -un)"; do
     fi
 done
 
-pkgid="$(cargo pkgid --quiet)"
-version="${pkgid##*[#@]}"
-zip_path="target/release/Zen-Management-${version}-macos-${RELEASE_ARCH}.zip"
+# 檔名固定（不帶版本），releases/latest/download/ 的網址才會一直指向最新版；檢查更新（src/update/）照這個名稱下載
+zip_path="target/release/Zen-Management-macos-${RELEASE_ARCH}.zip"
 rm -f "$zip_path"
 # 不帶資源分支與延伸屬性（Finder 資訊、quarantine 等本機的屬性）
 ditto -c -k --norsrc --noextattr --keepParent "$BUNDLE_DIR/$APP_NAME" "$zip_path"

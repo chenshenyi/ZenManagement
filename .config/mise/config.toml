@@ -1,7 +1,7 @@
 # 這個 repo 唯一的指令入口：mise run <task>（mise tasks 列出全部）。新 clone 先 `mise trust`。
 #
 #     mise run package            打包成 Zen 管理.app 並安裝到 ~/Applications（日常使用只需要這個）
-#     mise run release            打包發佈用的 zip（target/release/Zen-Management-<版本>-macos-arm64.zip）
+#     mise run release            發佈到 GitHub release（Zen-Management-macos-arm64.zip 與 .sha256；要先 push 到 master）
 #     mise run zen -- status      直接跑命令列版（參數接在 -- 後面）
 #     mise run fmt                格式化 Rust
 #     mise run check              commit 前跑：格式、lint、資料夾規模、測試、依賴檢查
@@ -37,9 +37,9 @@ depends = ["install"]
 run = "packaging/package.sh"
 
 [tasks.release]
-description = "打包發佈用的 Zen-Management-<版本>-macos-arm64.zip（.app 以 ditto 壓縮，不含第三方轉檔工具）"
+description = "發佈 v<版本> 到 GitHub release：確認已 push 到 master、tag 沒發佈過，壓 Zen-Management-macos-arm64.zip 與 .sha256 後上傳"
 depends = ["install"]
-run = "packaging/package.sh release"
+run = "packaging/release.sh"
 
 [tasks.install]
 description = "安裝 [tools] 的工具（Rust、OpenCC、打包與檢查工具）"

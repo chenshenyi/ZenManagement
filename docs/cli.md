@@ -121,7 +121,8 @@
 | 鍵 | 範圍 | 預設 |
 |---|---|---|
 | `font-size` | 16～160 | 44 |
-| `line-height` | 1～3 | 1.6 |
+| `line-height` | 1～3（自動換行的行與行） | 1.6 |
+| `paragraph-spacing` | 0～3（換行符之後多空的距離，字級的倍數） | 0 |
 | `margin` | 0～400 | 80 |
 | `pen-width` | 0.5～30 | 4 |
 | `full-refresh-every` | 0～100 | 8 |

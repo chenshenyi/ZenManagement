@@ -63,12 +63,21 @@ pub const TAB_CHOICES: [(&str, &str); 6] = [
 pub const DEFAULT_TABS: [&str; 5] = ["contents", "display", "light", "rotate", "jumps"];
 
 /// 書庫的篩選（`[filter]`，欄位對應多個值）只在 Zen 上設定，這裡不列，原樣保留
-pub const KEYS: [Key; 14] = [
+pub const KEYS: [Key; 15] = [
     Key {
         name: "font-size", label: "EPUB 字級（像素）", kind: Kind::Float { min: 16.0, max: 160.0 }, default: "44"
     },
     Key {
-        name: "line-height", label: "行高（字級的倍數）", kind: Kind::Float { min: 1.0, max: 3.0 }, default: "1.6"
+        name: "line-height",
+        label: "行高（字級的倍數，自動換行的行與行）",
+        kind: Kind::Float { min: 1.0, max: 3.0 },
+        default: "1.6",
+    },
+    Key {
+        name: "paragraph-spacing",
+        label: "段距（字級的倍數，換行符之後多空的距離）",
+        kind: Kind::Float { min: 0.0, max: 3.0 },
+        default: "0",
     },
     Key { name: "margin", label: "留白（像素）", kind: Kind::Integer { min: 0, max: 400 }, default: "80" },
     Key {

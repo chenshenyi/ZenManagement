@@ -1,8 +1,8 @@
-// 書庫：搜尋與篩選、書的清單；右邊改選到的書的值（勾選兩本以上時是批次編輯）、移除勾選的書
+// 書庫：搜尋與篩選、書的清單；右邊（側欄）改選到的書的值（勾選兩本以上時是批次編輯）、修復掃描與重新產生小說；移除勾選的書
 
-import { CheckBox, ListView, ScrollView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Select } from "../controls.slint";
+import { CheckBox, Select } from "../controls.slint";
 import { ActionButton, ButtonStyle, Caption, Card, EmptyState, SearchField, SectionTitle } from "../widgets.slint";
 import { AppState } from "../state.slint";
 import { ValueEditor } from "../values.slint";
@@ -33,6 +33,7 @@ component BookItem inherits Rectangle {
             toggled => { root.toggled(); }
         }
         VerticalLayout {
+            horizontal-stretch: 1;
             alignment: center;
             spacing: 2px;
             Text {
@@ -49,6 +50,21 @@ component BookItem inherits Rectangle {
                 overflow: elide;
             }
         }
+    }
+}
+
+// 側欄裡處理書檔的按鈕：只列適用的（PDF 修復掃描、EPUB 重新產生小說）；有勾選時處理勾選的書
+component BookTools inherits HorizontalLayout {
+    alignment: start;
+    spacing: 8px;
+    private property <string> scope: AppState.checked-count > 0 ? "勾選的 \{AppState.checked-count} 本" : "";
+    if AppState.can-repair: ActionButton {
+        text: root.scope == "" ? "修復掃描…" : "修復\{root.scope}…";
+        clicked => { AppState.repair-books(); }
+    }
+    if AppState.can-rebuild: ActionButton {
+        text: root.scope == "" ? "重新產生小說…" : "重新產生\{root.scope}…";
+        clicked => { AppState.rebuild-books(); }
     }
 }
 
@@ -98,18 +114,6 @@ export component LibraryPage inherits HorizontalLayout {
                     clicked => { AppState.check-all(false); }
                 }
                 ActionButton {
-                    text: "重新產生小說…";
-                    kind: ButtonStyle.normal;
-                    enabled: AppState.checked-count > 0 || AppState.has-selection;
-                    clicked => { AppState.rebuild-books(); }
-                }
-                ActionButton {
-                    text: "修復掃描…";
-                    kind: ButtonStyle.normal;
-                    enabled: AppState.checked-count > 0 || AppState.has-selection;
-                    clicked => { AppState.repair-books(); }
-                }
-                ActionButton {
                     text: AppState.checked-count > 0 ? "移除勾選的 \{AppState.checked-count} 本…" : "移除這本…";
                     kind: ButtonStyle.danger;
                     enabled: AppState.checked-count > 0 || AppState.has-selection;
@@ -147,6 +151,7 @@ export component LibraryPage inherits HorizontalLayout {
             spacing: 12px;
             SectionTitle { text: "批次編輯 \{AppState.checked-count} 本"; }
             Caption { text: "每個欄位選怎麼改；「不改」的欄位不動，已經是這個值的書略過。全部一次寫入，任何一本不行就整批不改。"; }
+            if AppState.can-repair || AppState.can-rebuild: BookTools { }
             ScrollView {
                 vertical-stretch: 1;
                 BatchEditor {
@@ -181,6 +186,7 @@ export component LibraryPage inherits HorizontalLayout {
                 wrap: word-wrap;
             }
             Caption { text: AppState.selected-file; }
+            if AppState.can-repair || AppState.can-rebuild: BookTools { }
             ScrollView {
                 vertical-stretch: 1;
                 ValueEditor {

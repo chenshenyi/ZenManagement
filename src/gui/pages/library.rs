@@ -13,6 +13,8 @@ use crate::actions::library::{Edit, edit, rebuild_novels, remove_books, repair_p
 use crate::device::natural::natural_order;
 use crate::gui::shell::{Gui, State};
 use crate::gui::ui::{BookRow, DialogKind};
+use crate::library::replacing::novel::is_epub;
+use crate::library::replacing::pdf::is_pdf;
 use crate::library::values::Mode;
 use crate::library::{Listed, Session};
 use crate::zen::catalog::Show;
@@ -130,6 +132,12 @@ pub fn refresh(gui: &Rc<Gui>) {
     globals.set_filter_value(i32::try_from(state.filter_value).unwrap_or_default());
     globals.set_checked_count(i32::try_from(state.checked.len()).unwrap_or(i32::MAX));
     let chosen = selected(&state);
+    let targeted: Vec<Listed> = state.session.as_ref().map_or_else(Vec::new, |session| {
+        let ids = target_ids(&state);
+        session.books().into_iter().filter(|book| ids.contains(&book.id)).collect()
+    });
+    globals.set_can_repair(!targeted.is_empty() && targeted.iter().all(is_pdf));
+    globals.set_can_rebuild(targeted.iter().any(is_epub));
     globals.set_has_selection(chosen.is_some());
     globals.set_selected_title(chosen.as_ref().map_or_default(|book| book.title.as_str()).into());
     globals.set_selected_file(chosen.as_ref().map_or_default(|book| book.file.as_str()).into());
@@ -226,14 +234,18 @@ pub fn save(gui: &Rc<Gui>) {
 }
 
 /// 勾選的書，沒有勾選時是選到的那本；和 Kobo 的位置
-fn targets(gui: &Rc<Gui>) -> (Vec<String>, PathBuf) {
-    let state = gui.state.borrow();
-    let ids = if state.checked.is_empty() {
+/// 要處理的書：勾選的；沒有勾選時是選到的那本
+fn target_ids(state: &State) -> Vec<String> {
+    if state.checked.is_empty() {
         state.selected.iter().cloned().collect()
     } else {
         state.checked.iter().cloned().collect()
-    };
-    (ids, state.volume.clone())
+    }
+}
+
+fn targets(gui: &Rc<Gui>) -> (Vec<String>, PathBuf) {
+    let state = gui.state.borrow();
+    (target_ids(&state), state.volume.clone())
 }
 
 /// 移除勾選的書；沒有勾選時移除選到的那本

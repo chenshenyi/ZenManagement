@@ -104,6 +104,9 @@ export global AppState {
     in property <bool> has-selection;
     in property <string> selected-title;
     in property <string> selected-file;
+    // 要處理的書（勾選的，沒勾選時是選到的那本）都是 PDF、有 EPUB：側欄才顯示修復掃描、重新產生小說
+    in property <bool> can-repair;
+    in property <bool> can-rebuild;
     in-out property <[ValueRow]> book-values;
     in-out property <[BatchRow]> batch-values;
 

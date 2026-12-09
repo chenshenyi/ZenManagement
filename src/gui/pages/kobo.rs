@@ -5,8 +5,6 @@ use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use rfd::FileDialog;
-
 use super::model;
 use crate::actions::{self, Report, eject_kobo, eject_warning, locations};
 use crate::gui::shell::{After, Gui, Work};
@@ -14,7 +12,7 @@ use crate::gui::ui::{DialogKind, InfoRow};
 use crate::paths::Local;
 use crate::problem::Problem;
 use crate::update::{self, CURRENT_VERSION, bundle};
-use crate::zen::install::{bundled_dist, dist_version, installed_version};
+use crate::zen::install::installed_version;
 use crate::zen::nickelmenu;
 use crate::zen::release::{self, Source};
 
@@ -30,16 +28,9 @@ pub fn refresh(gui: &Rc<Gui>) {
     } else {
         UNKNOWN.to_owned()
     };
-    let dist = bundled_dist();
-    let bundled = dist.as_deref().map_or_else(
-        || "（沒有帶 Zen，用 mise run package 打包的 app 才有）".to_owned(),
-        |dist| dist_version(dist).unwrap_or_else(|| UNKNOWN.to_owned()),
-    );
     globals.set_zen_installed(installed.into());
     let menu = if connected { nickelmenu::describe(nickelmenu::state(&volume)) } else { UNKNOWN.to_owned() };
     globals.set_nickel_menu(menu.into());
-    globals.set_zen_bundled(bundled.into());
-    globals.set_has_bundled(dist.is_some());
     let rows: Vec<InfoRow> = locations(&volume)
         .unwrap_or_default()
         .into_iter()
@@ -49,26 +40,12 @@ pub fn refresh(gui: &Rc<Gui>) {
     globals.set_app_version(CURRENT_VERSION.into());
 }
 
-/// 照選的來源準備發佈檔（下載在背景做；選資料夾時先開選擇視窗），再預覽、確認後安裝
+/// 下載最新的 Zen（在背景做），再預覽、確認後安裝
 pub fn install(gui: &Rc<Gui>) {
-    let source = match gui.globals().get_zen_source() {
-        1 => Source::Bundled,
-        2 => {
-            let Some(folder) = FileDialog::new().set_title("選 Zen 的發佈檔資料夾（target/zen-dist）").pick_folder()
-            else {
-                return;
-            };
-            Source::Folder(folder)
-        }
-        // 下載不到時改用 app 內建的（CLI 的預設不改用）
-        _ => Source::Latest { fallback: true },
-    };
-    if matches!(source, Source::Latest { .. }) {
-        gui.show(DialogKind::Busy, "下載最新的 Zen…", &[]);
-    }
+    gui.show(DialogKind::Busy, "下載最新的 Zen…", &[]);
     let volume = gui.volume();
     gui.spawn(
-        move || release::prepare(source),
+        move || release::prepare(Source::Latest),
         move |gui, prepared| match prepared {
             Ok(zen) => {
                 let zen = Arc::new(zen);

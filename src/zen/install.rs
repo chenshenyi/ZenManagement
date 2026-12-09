@@ -1,9 +1,8 @@
-//! 安裝或更新 Kobo 上的 Zen：把 Zen 的發佈檔（Zen repo 的 `mise run build` 產生的 `zen-dist/`，打包時放進 .app 的 Resources）
+//! 安裝或更新 Kobo 上的 Zen：把 Zen 的發佈檔（Zen 的 GitHub release 附的 `zen-dist.tar.gz` 解開後，或 Zen repo 的 `mise run build` 產生的 `zen-dist/`）
 //! 複製到 `.adds/zen/` 與 `NickelMenu` 的選單項目 `.adds/nm/zen`（沒裝 `NickelMenu` 時由 `actions::install_zen` 一起放安裝檔，見 `nickelmenu`）。只新增或覆蓋 Zen 的程式檔，不刪 Kobo 上任何東西；
 //! 設定、書庫、進度與筆跡在 XDG 的資料夾，不受影響。每個檔走暫存檔 rename、寫後比對；`VERSION` 最後寫，
 //! 中途失敗時 Kobo 上的版本號不會宣稱已經更新。
 
-use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -24,16 +23,6 @@ const VERSION_RELATIVE: &str = ".kobo/version";
 const MODEL_COLUMN: usize = 5;
 /// 複製之外再留的空間
 const SPACE_HEADROOM_BYTES: u64 = 4 * 1024 * 1024;
-/// .app 裡的位置（`Contents/MacOS/<執行檔>` 旁邊的 `../Resources/zen-dist`）
-const BUNDLED_DIST: [&str; 3] = ["..", "Resources", "zen-dist"];
-
-/// .app 帶的發佈檔；從 cargo 直接跑時沒有
-pub fn bundled_dist() -> Option<PathBuf> {
-    let executable = env::current_exe().ok()?;
-    let dist = BUNDLED_DIST.iter().fold(executable.parent()?.to_path_buf(), |path, part| path.join(part));
-    dist.join(DIST_PROGRAM).is_dir().then_some(dist)
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
     New,

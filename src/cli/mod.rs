@@ -82,12 +82,9 @@ enum Command {
     InstallZen {
         #[command(flatten)]
         volume: Volume,
-        /// 用這個發佈檔（Zen repo 的 target/zen-dist），不下載
-        #[arg(long, conflicts_with = "bundled")]
-        from: Option<PathBuf>,
-        /// 用 .app 內建的發佈檔，不下載（預設下載 Zen 最新的 GitHub release）
+        /// 用這個發佈檔（Zen repo 的 target/zen-dist，開發時用），不下載（預設下載 Zen 最新的 GitHub release）
         #[arg(long)]
-        bundled: bool,
+        from: Option<PathBuf>,
         /// 真的執行
         #[arg(long)]
         apply: bool,
@@ -165,12 +162,8 @@ pub fn run(cli: &Cli) -> Outcome {
         Command::Marks(args) => marks::run(args),
         Command::Screensaver(args) => screensaver::run(args),
         Command::Settings(args) => settings::run(args),
-        Command::InstallZen { volume, from, bundled, apply } => {
-            let source = match (from, bundled) {
-                (Some(folder), _) => Source::Folder(folder.clone()),
-                (None, true) => Source::Bundled,
-                (None, false) => Source::Latest { fallback: false },
-            };
+        Command::InstallZen { volume, from, apply } => {
+            let source = from.clone().map_or(Source::Latest, Source::Folder);
             print_report(actions::install_zen(&volume.volume, &release::prepare(source)?, *apply))
         }
         Command::InstallNickelmenu { volume, apply } => {

@@ -203,13 +203,13 @@
 
 ## install-zen：安裝或更新 Zen
 
-`install-zen [--from <發佈檔> | --bundled]`：預設用系統的 `curl` 下載 Zen 最新的 GitHub release 附的 `zen-dist.tar.gz`
+`install-zen [--from <發佈檔>]`：預設用系統的 `curl` 下載 Zen 最新的 GitHub release 附的 `zen-dist.tar.gz`
 （`https://github.com/chenshenyi/Zen/releases/latest/download/zen-dist.tar.gz`；Zen 的 `mise run release` 產生，檔名固定），
-`tar` 解開到暫存目錄，用完刪掉。環境變數 `ZEN_RELEASE_URL` 可以換網址（測試用，`file://` 也可以）。下載不到時 exit 1，不改用內建的。
-`--from` 用 Zen repo `mise run build` 產生的 `target/zen-dist`（`zen/` 與 `nm/zen`）；`--bundled` 用 .app 內建的
-（`Contents/Resources/zen-dist`，打包時放進去）。
+`tar` 解開到暫存目錄，用完刪掉。環境變數 `ZEN_RELEASE_URL` 可以換網址（測試用，`file://` 也可以）。下載不到時 exit 1。
+`--from` 用 Zen repo `mise run build` 產生的 `target/zen-dist`（`zen/` 與 `nm/zen`），開發時測本機建置用（視窗沒有這個選項）。
+.app 不帶 Zen。
 
-- 預覽依序寫出來源（「最新的 release（版本 commit）」、「app 內建的（…）」或指定的資料夾）、Kobo 上的版本、要裝的版本、
+- 預覽依序寫出來源（「最新的 release（版本 commit）」或指定的資料夾）、Kobo 上的版本、要裝的版本、
   要新增或更新的檔，最後一行是 NickelMenu 的狀態或要做的事。
 - 只裝在 Kobo Sage（`.kobo/version` 第 6 欄結尾是 `383`）；否則 exit 3。
 - 沒有 NickelMenu（沒有 `.adds/nm/doc`，它是 NickelMenu 的 `KoboRoot.tgz` 解出來的；Zen 的 `.adds/nm/zen` 不算）時一起放它的安裝檔，

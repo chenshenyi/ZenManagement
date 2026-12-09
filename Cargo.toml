@@ -26,7 +26,7 @@ nix = { version = "0.32.0", features = ["fs"] }
 sha2 = "0.11.1"
 # 書目（library.json）與本機設定
 serde_json = "1.0.154"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 # txt 的 GB18030／Big5 解碼
 encoding_rs = "0.8.44"
 # 執行時在 PATH、Homebrew 與 mise 的位置找 opencc

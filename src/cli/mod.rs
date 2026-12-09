@@ -24,7 +24,6 @@ const AFTER_HELP: &str = "每個子命令都接受 --volume（預設 /Volumes/KO
 exit code：0 成功；1 無法完成；2 參數有誤；3 拒絕（Kobo 沒有變更）；\n\
 4 寫入失敗、已從備份還原；5 寫入失敗且還原失敗（照訊息手動還原）。";
 pub const APPLY_HINT: &str = "加上 --apply 執行。";
-/// Kobo 的系統資料夾：有它才是 Kobo
 
 #[derive(Debug, Parser)]
 #[command(name = "zen-management", about = ABOUT, after_help = AFTER_HELP)]

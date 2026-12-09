@@ -6,7 +6,7 @@ use clap::{Args, Subcommand, ValueEnum};
 
 use super::{Volume, print_lines, print_report};
 use crate::actions;
-use crate::actions::library::{Edit, edit};
+use crate::actions::library::{BatchChange, Edit, edit};
 use crate::library::fields::{Change, describe};
 use crate::library::values::Mode;
 use crate::library::{Listed, Session};
@@ -143,6 +143,26 @@ pub struct SetArgs {
 }
 
 #[derive(Debug, Args)]
+pub struct SetBatchArgs {
+    #[command(flatten)]
+    volume: Volume,
+    /// 要改的書（寫法同 set；可給很多次）
+    #[arg(long = "book", required = true)]
+    books: Vec<String>,
+    field: String,
+    /// 值；不給（而且沒帶 --add、--remove）就是清空
+    values: Vec<String>,
+    /// 加上這些值（保留原本的）
+    #[arg(long, conflicts_with = "remove")]
+    add: bool,
+    /// 拿掉這些值
+    #[arg(long)]
+    remove: bool,
+    #[command(flatten)]
+    apply: Apply,
+}
+
+#[derive(Debug, Args)]
 pub struct RemoveArgs {
     #[command(flatten)]
     volume: Volume,
@@ -236,21 +256,36 @@ pub fn books(args: &BooksArgs) -> Outcome {
     Ok(())
 }
 
-pub fn set_values(args: &SetArgs) -> Outcome {
-    let mode = if args.add {
+fn mode(add: bool, remove: bool, values: &[String]) -> Outcome<Mode> {
+    let mode = if add {
         Mode::Add
-    } else if args.remove {
+    } else if remove {
         Mode::Remove
     } else {
         Mode::Replace
     };
-    if mode != Mode::Replace && args.values.is_empty() {
+    if mode != Mode::Replace && values.is_empty() {
         return Err(Problem::Usage("--add、--remove 要給至少一個值".to_owned()));
     }
+    Ok(mode)
+}
+
+pub fn set_values(args: &SetArgs) -> Outcome {
+    let mode = mode(args.add, args.remove, &args.values)?;
     let values = vec![(args.field.clone(), args.values.clone())];
     print_report(edit(
         &args.volume.volume,
         &Edit::SetValues { book: args.book.clone(), mode, values },
+        args.apply.apply,
+    ))
+}
+
+pub fn set_batch(args: &SetBatchArgs) -> Outcome {
+    let mode = mode(args.add, args.remove, &args.values)?;
+    let change = BatchChange { field: args.field.clone(), mode, values: args.values.clone() };
+    print_report(edit(
+        &args.volume.volume,
+        &Edit::SetBatch { books: args.books.clone(), changes: vec![change] },
         args.apply.apply,
     ))
 }

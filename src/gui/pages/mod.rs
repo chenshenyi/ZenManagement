@@ -1,5 +1,6 @@
 //! 各頁：把狀態寫到畫面、處理按鈕。改動一律經 `actions`（跟命令列同一個函式），先預覽再確認。
 
+pub mod batch;
 pub mod fields;
 pub mod import;
 pub mod kobo;
@@ -29,6 +30,7 @@ pub fn reload_all(gui: &Rc<Gui>) {
     drop(state);
     library::refresh(gui);
     library::load_values(gui);
+    batch::load(gui, true);
     fields::refresh(gui);
     import::refresh(gui);
     screensaver::refresh(gui);

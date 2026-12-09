@@ -37,6 +37,22 @@ fn shown(values: &[Value]) -> String {
 
 /// 改第 `book` 本書的 `field`；回傳「書：欄位 舊 → 新」，沒有變化時是錯誤
 pub fn set(catalog: &mut Catalog, book: usize, field: &str, mode: Mode, raw: &[String]) -> Result<String, String> {
+    change(catalog, book, field, mode, raw)?.ok_or_else(|| {
+        let entry = catalog.books.get(book);
+        let before = entry.and_then(|entry| entry.values.get(field)).map_or_else(Vec::new, Clone::clone);
+        let file = entry.map_or_default(|entry| entry.file.as_str());
+        format!("{file} 的「{field}」已經是 {}，沒有要改的", shown(&before))
+    })
+}
+
+/// 同 [`set`]，但沒有變化時回傳 `None`（批次編輯：已經是這個值的書略過）
+pub fn change(
+    catalog: &mut Catalog,
+    book: usize,
+    field: &str,
+    mode: Mode,
+    raw: &[String],
+) -> Result<Option<String>, String> {
     let definition = catalog.field(field).cloned().ok_or_else(|| format!("沒有「{field}」這個欄位"))?;
     let given = raw.iter().map(|text| parse(definition.kind, text)).collect::<Result<Vec<Value>, String>>()?;
     let entry = catalog.books.get_mut(book).ok_or_else(|| "找不到這本書".to_owned())?;
@@ -56,10 +72,15 @@ pub fn set(catalog: &mut Catalog, book: usize, field: &str, mode: Mode, raw: &[S
         Mode::Remove => after.retain(|value| !given.contains(value)),
     }
     if !definition.multiple && after.len() > 1 {
-        return Err(format!("「{field}」是單一值的欄位，只能有一個值"));
+        let reason = if before.is_empty() {
+            format!("「{field}」是單一值的欄位，只能有一個值")
+        } else {
+            format!("「{field}」是單一值的欄位，只能有一個值（{} 已經有 {}）", entry.file, shown(&before))
+        };
+        return Err(reason);
     }
     if after == before {
-        return Err(format!("{} 的「{field}」已經是 {}，沒有要改的", entry.file, shown(&before)));
+        return Ok(None);
     }
     let line = format!("{}：{field} {} → {}", entry.file, shown(&before), shown(&after));
     if after.is_empty() {
@@ -67,7 +88,7 @@ pub fn set(catalog: &mut Catalog, book: usize, field: &str, mode: Mode, raw: &[S
     } else {
         entry.values.insert(field.to_owned(), after);
     }
-    Ok(line)
+    Ok(Some(line))
 }
 
 #[cfg(test)]

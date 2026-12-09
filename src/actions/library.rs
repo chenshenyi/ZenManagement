@@ -1,4 +1,4 @@
-//! 書庫的動作：自訂欄位、改書的值、移除書。
+//! 書庫的動作：自訂欄位、改書的值（一本或批次）、移除書。
 
 use std::path::Path;
 
@@ -6,7 +6,7 @@ use super::{Report, finish};
 use crate::device::database::EJECT_NOTICE;
 use crate::library::fields::{self, Change};
 use crate::library::removing::{lines as removal_lines, remove, removed_books_dir};
-use crate::library::values::{Mode, set};
+use crate::library::values::{self, Mode, set};
 use crate::library::{Listed, Session};
 use crate::paths::Local;
 use crate::problem::{Outcome, Problem};
@@ -31,6 +31,83 @@ pub enum Edit {
         mode: Mode,
         values: Vec<(String, Vec<String>)>,
     },
+    /// 批次編輯：多本書的一或多個欄位，每個欄位各自取代、加上或拿掉。已經是這個值的書略過；
+    /// 任何一本有問題（找不到、值不合）就整批不改，一次列出全部問題
+    SetBatch {
+        books: Vec<String>,
+        changes: Vec<BatchChange>,
+    },
+}
+
+/// 批次編輯的一個欄位：怎麼改、給的值（`Replace` 不給值就是清空）
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BatchChange {
+    pub field: String,
+    pub mode: Mode,
+    pub values: Vec<String>,
+}
+
+fn describe(change: &BatchChange) -> String {
+    let values = change.values.join("、");
+    match change.mode {
+        Mode::Replace if change.values.is_empty() => format!("{}：清空", change.field),
+        Mode::Replace => format!("{}：設定為 {values}", change.field),
+        Mode::Add => format!("{}：加上 {values}", change.field),
+        Mode::Remove => format!("{}：拿掉 {values}", change.field),
+    }
+}
+
+fn set_batch(
+    session: &Session,
+    catalog: &mut Catalog,
+    queries: &[String],
+    changes: &[BatchChange],
+) -> Result<Vec<String>, String> {
+    if queries.is_empty() || changes.is_empty() {
+        return Err("沒有選書或沒有要改的欄位".to_owned());
+    }
+    let mut problems = Vec::new();
+    let mut books: Vec<Listed> = Vec::new();
+    for query in queries {
+        match session.find(query) {
+            Ok(book) if books.iter().all(|chosen| chosen.id != book.id) => books.push(book),
+            Ok(_) => {}
+            Err(problem) => problems.push(problem.message().to_owned()),
+        }
+    }
+    let mut lines = vec![format!("批次編輯 {} 本：", books.len())];
+    lines.extend(changes.iter().map(|change| format!("  {}", describe(change))));
+    let mut edited = Vec::new();
+    let mut unchanged = 0;
+    for book in &books {
+        let index = Session::entry_index(catalog, book);
+        let mut touched = false;
+        for change in changes {
+            match values::change(catalog, index, &change.field, change.mode, &change.values) {
+                Ok(Some(line)) => {
+                    edited.push(format!("  {line}"));
+                    touched = true;
+                }
+                Ok(None) => {}
+                Err(reason) => problems.push(reason),
+            }
+        }
+        if !touched {
+            unchanged += 1;
+        }
+    }
+    if !problems.is_empty() {
+        problems.dedup();
+        return Err(format!("整批不改，這些要先處理：\n  {}", problems.join("\n  ")));
+    }
+    if edited.is_empty() {
+        return Err("選的書都已經是這些值".to_owned());
+    }
+    lines.extend(edited);
+    if unchanged > 0 {
+        lines.push(format!("{unchanged} 本已經是這些值，不改。"));
+    }
+    Ok(lines)
 }
 
 fn change(session: &Session, catalog: &mut Catalog, edit: &Edit) -> Result<Vec<String>, String> {
@@ -47,6 +124,7 @@ fn change(session: &Session, catalog: &mut Catalog, edit: &Edit) -> Result<Vec<S
             }
             values.iter().map(|(field, raw)| set(catalog, index, field, *mode, raw)).collect()
         }
+        Edit::SetBatch { books, changes } => set_batch(session, catalog, books, changes),
     }
 }
 
@@ -87,4 +165,82 @@ pub fn remove_books(volume: &Path, queries: &[String], apply: bool) -> Outcome<R
     }
     lines.push(EJECT_NOTICE.to_owned());
     Ok(Report::done(lines))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+    use crate::zen::catalog::{FieldType, Show};
+    use crate::zen::layout::Layout;
+
+    fn session() -> (tempfile::TempDir, Session) {
+        let root = tempfile::tempdir().unwrap();
+        let volume = root.path().join("volume");
+        fs::create_dir_all(volume.join(".kobo")).unwrap();
+        let layout = Layout::of(&volume);
+        fs::create_dir_all(&layout.books).unwrap();
+        for name in ["甲.epub", "乙.epub", "丙.pdf"] {
+            fs::write(layout.books.join(name), name).unwrap();
+        }
+        let session = Session::open(&volume).unwrap();
+        (root, session)
+    }
+
+    fn catalog(session: &Session) -> Catalog {
+        let mut catalog = session.catalog.clone();
+        let field = |name: &str, kind, multiple| Field { name: name.to_owned(), kind, multiple, show: Show::None };
+        fields::add(&mut catalog, field("書櫃", FieldType::Text, true)).unwrap();
+        fields::add(&mut catalog, field("集數", FieldType::Number, false)).unwrap();
+        catalog
+    }
+
+    fn change(field: &str, mode: Mode, values: &[&str]) -> BatchChange {
+        BatchChange { field: field.to_owned(), mode, values: values.iter().map(|value| (*value).to_owned()).collect() }
+    }
+
+    fn books(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    #[test]
+    fn batch_sets_adds_and_skips_books_that_already_match() {
+        let (_root, session) = session();
+        let mut catalog = catalog(&session);
+        let first = set_batch(&session, &mut catalog, &books(&["甲", "乙"]), &[change("書櫃", Mode::Add, &["小說"])]);
+        assert!(first.unwrap().iter().any(|line| line == "  甲.epub：書櫃 （空） → 小說"));
+        let shelves = [change("書櫃", Mode::Add, &["小說", "長篇"]), change("集數", Mode::Replace, &["1"])];
+        let lines = set_batch(&session, &mut catalog, &books(&["甲", "丙"]), &shelves).unwrap();
+        assert!(lines.contains(&"  甲.epub：書櫃 小說 → 小說、長篇".to_owned()), "{lines:?}");
+        assert!(lines.contains(&"  丙.pdf：集數 （空） → 1".to_owned()), "{lines:?}");
+        let again = set_batch(&session, &mut catalog, &books(&["甲", "乙"]), &[change("書櫃", Mode::Add, &["小說"])]);
+        assert_eq!(again.unwrap_err(), "選的書都已經是這些值");
+        let cleared =
+            set_batch(&session, &mut catalog, &books(&["甲", "乙", "丙"]), &[change("書櫃", Mode::Replace, &[])]);
+        assert_eq!(cleared.unwrap().first().map(String::as_str), Some("批次編輯 3 本："));
+        assert!(catalog.books.iter().all(|book| !book.values.contains_key("書櫃")));
+    }
+
+    #[test]
+    fn any_problem_refuses_the_whole_batch() {
+        let (_root, session) = session();
+        let mut catalog = catalog(&session);
+        set_batch(&session, &mut catalog, &books(&["甲"]), &[change("集數", Mode::Replace, &["2"])]).unwrap();
+        let before = catalog.clone();
+        let problems = set_batch(
+            &session,
+            &mut catalog,
+            &books(&["甲", "乙", "沒有這本"]),
+            &[change("集數", Mode::Add, &["3"]), change("書櫃", Mode::Add, &["小說"])],
+        )
+        .unwrap_err();
+        assert!(problems.starts_with("整批不改"), "{problems}");
+        assert!(problems.contains("沒有這本"), "{problems}");
+        assert!(problems.contains("甲.epub 已經有 2"), "單一值的欄位：{problems}");
+        let mut restored = before;
+        let refused =
+            set_batch(&session, &mut restored, &books(&["甲", "乙"]), &[change("集數", Mode::Replace, &["二"])]);
+        assert!(refused.unwrap_err().contains("不是數字"));
+    }
 }

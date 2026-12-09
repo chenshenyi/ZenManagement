@@ -1,0 +1,38 @@
+// 批次編輯：勾選的書每個欄位選「不改／設定為／加上／拿掉／清空」，跟要用的值
+
+import { ComboBox } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Field, TextField } from "widgets.slint";
+import { BatchRow } from "state.slint";
+
+// 單一值的欄位選單只有 不改／設定為／清空，選單的第 2 項對應 mode 4
+export component BatchEditor inherits VerticalLayout {
+    in-out property <[BatchRow]> rows;
+    spacing: 12px;
+    alignment: start;
+    for row[index] in root.rows: Field {
+        label: "\{row.field}（目前：\{row.current}）";
+        HorizontalLayout {
+            spacing: 8px;
+            ComboBox {
+                width: 110px;
+                model: row.multiple ? ["不改", "設定為", "加上", "拿掉", "清空"] : ["不改", "設定為", "清空"];
+                current-index: row.multiple ? row.mode : (row.mode == 4 ? 2 : row.mode);
+                selected => {
+                    root.rows[index].mode = row.multiple ? self.current-index : (self.current-index == 2 ? 4 : self.current-index);
+                }
+            }
+            TextField {
+                text: row.text;
+                placeholder: row.mode == 0 || row.mode == 4 ? "" : row.hint;
+                enabled: row.mode != 0 && row.mode != 4;
+                edited(value) => { root.rows[index].text = value; }
+            }
+        }
+    }
+    if root.rows.length == 0: Text {
+        text: "還沒有自訂欄位（在「欄位」頁新增）。";
+        color: Theme.secondary;
+        font-size: Theme.font-body;
+    }
+}

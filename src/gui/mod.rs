@@ -16,7 +16,7 @@ use slint::{ComponentHandle as _, SharedString, Timer, TimerMode};
 
 use crate::device::layout::DEFAULT_VOLUME;
 use crate::problem::{Outcome, Problem};
-use pages::{fields, import, kobo, library, screensaver, settings};
+use pages::{batch, fields, import, kobo, library, screensaver, settings};
 use shell::Gui;
 use ui::{AppState, AppWindow, DialogKind};
 
@@ -43,6 +43,8 @@ fn connect_library(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_save_book, |gui| library::save(&gui));
     on!(gui, globals, on_revert_book, |gui| library::load_values(&gui));
     on!(gui, globals, on_remove_books, |gui| library::remove(&gui));
+    on!(gui, globals, on_batch_save, |gui| batch::save(&gui));
+    on!(gui, globals, on_batch_revert, |gui| batch::load(&gui, false));
 }
 
 fn connect_fields(gui: &Rc<Gui>, globals: &AppState<'_>) {

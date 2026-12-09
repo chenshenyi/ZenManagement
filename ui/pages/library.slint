@@ -1,10 +1,11 @@
-// 書庫：搜尋與篩選、書的清單；右邊改選到的書的值、移除勾選的書
+// 書庫：搜尋與篩選、書的清單；右邊改選到的書的值（勾選兩本以上時是批次編輯）、移除勾選的書
 
 import { CheckBox, ComboBox, ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { ActionButton, ButtonStyle, Caption, Card, EmptyState, SearchField, SectionTitle } from "../widgets.slint";
 import { AppState } from "../state.slint";
 import { ValueEditor } from "../values.slint";
+import { BatchEditor } from "../batch.slint";
 
 component BookItem inherits Rectangle {
     in property <string> title;
@@ -128,12 +129,38 @@ export component LibraryPage inherits HorizontalLayout {
         horizontal-stretch: 2;
         min-width: 280px;
         vertical-stretch: 1;
-        if !AppState.has-selection: EmptyState {
+        if AppState.checked-count >= 2: VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            SectionTitle { text: "批次編輯 \{AppState.checked-count} 本"; }
+            Caption { text: "每個欄位選怎麼改；「不改」的欄位不動，已經是這個值的書略過。全部一次寫入，任何一本不行就整批不改。"; }
+            ScrollView {
+                vertical-stretch: 1;
+                BatchEditor {
+                    width: parent.width - 12px;
+                    rows <=> AppState.batch-values;
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                ActionButton {
+                    text: "重設";
+                    clicked => { AppState.batch-revert(); }
+                }
+                ActionButton {
+                    text: "套用…";
+                    kind: ButtonStyle.primary;
+                    clicked => { AppState.batch-save(); }
+                }
+            }
+        }
+        if AppState.checked-count < 2 && !AppState.has-selection: EmptyState {
             icon: @image-url("../icons/info.svg");
             title: "選一本書";
-            message: "點左邊的書，在這裡改它的欄位值。";
+            message: "點左邊的書，在這裡改它的欄位值；勾選兩本以上可以批次編輯。";
         }
-        if AppState.has-selection: VerticalLayout {
+        if AppState.checked-count < 2 && AppState.has-selection: VerticalLayout {
             padding: 18px;
             spacing: 12px;
             SectionTitle {

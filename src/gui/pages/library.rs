@@ -158,6 +158,7 @@ pub fn toggle(gui: &Rc<Gui>, id: &str) {
         }
     }
     refresh(gui);
+    super::batch::load(gui, true);
 }
 
 /// 勾選或取消勾選看得到的書
@@ -172,6 +173,7 @@ pub fn check_all(gui: &Rc<Gui>, check: bool) {
         }
     }
     refresh(gui);
+    super::batch::load(gui, true);
 }
 
 pub fn search(gui: &Rc<Gui>, text: &str) {

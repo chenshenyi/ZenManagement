@@ -63,6 +63,8 @@ enum Command {
     Books(library::BooksArgs),
     /// 改一本書某個欄位的值（預設只預覽）
     Set(library::SetArgs),
+    /// 批次編輯：一次改多本書的同一個欄位（--book 給很多次；預設只預覽）
+    SetBatch(library::SetBatchArgs),
     /// 從 Zen 書庫移除書：書檔移到電腦的 ~/zen-removed/<日期>/books/（預設只預覽）
     Remove(library::RemoveArgs),
     /// 列出、加入或移除 Zen 的螢幕保護圖（沒有子命令時列出）
@@ -135,6 +137,7 @@ pub fn run(cli: &Cli) -> Outcome {
         Command::Fields(args) => library::fields(args),
         Command::Books(args) => library::books(args),
         Command::Set(args) => library::set_values(args),
+        Command::SetBatch(args) => library::set_batch(args),
         Command::Remove(args) => library::remove_books(args),
         Command::Screensaver(args) => screensaver::run(args),
         Command::Settings(args) => settings::run(args),

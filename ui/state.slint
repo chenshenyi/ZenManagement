@@ -26,6 +26,17 @@ export struct ValueRow {
     hint: string,
 }
 
+// 批次編輯的一個欄位；mode：0 不改、1 設定為、2 加上、3 拿掉、4 清空（單一值的欄位沒有加上、拿掉：選單是 不改／設定為／清空）
+export struct BatchRow {
+    field: string,
+    multiple: bool,
+    mode: int,
+    text: string,
+    hint: string,
+    // 勾選的書目前的值：都一樣時是那個值，不一樣時是「（多個值）」
+    current: string,
+}
+
 // Zen 的一個設定；kind：0 文字、1 開關、2 選項
 export struct SettingRow {
     key: string,
@@ -80,6 +91,7 @@ export global AppState {
     in property <string> selected-title;
     in property <string> selected-file;
     in-out property <[ValueRow]> book-values;
+    in-out property <[BatchRow]> batch-values;
 
     // 欄位
     in property <[FieldRow]> fields;
@@ -130,6 +142,8 @@ export global AppState {
     callback save-book();
     callback revert-book();
     callback remove-books();
+    callback batch-save();
+    callback batch-revert();
 
     callback field-add(string, int, bool, int);
     callback field-rename(string, string);

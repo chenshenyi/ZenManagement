@@ -2,7 +2,7 @@
 
 import { Theme } from "theme.slint";
 import { ActionButton, ButtonStyle, Caption, Icon } from "widgets.slint";
-import { AppState, BookRow, DialogKind, FieldRow, InfoRow, PictureRow, SettingRow, TabRow, ValueRow } from "state.slint";
+import { AppState, BookRow, DialogKind, FieldRow, BatchRow, InfoRow, PictureRow, SettingRow, TabRow, ValueRow } from "state.slint";
 import { Dialog } from "dialog.slint";
 import { LibraryPage } from "pages/library.slint";
 import { FieldsPage } from "pages/fields.slint";
@@ -11,7 +11,7 @@ import { ScreensaverPage } from "pages/screensaver.slint";
 import { SettingsPage } from "pages/settings.slint";
 import { KoboPage } from "pages/kobo.slint";
 
-export { AppState, BookRow, DialogKind, FieldRow, InfoRow, PictureRow, SettingRow, TabRow, ValueRow }
+export { AppState, BookRow, DialogKind, FieldRow, BatchRow, InfoRow, PictureRow, SettingRow, TabRow, ValueRow }
 
 component NavItem inherits Rectangle {
     in property <string> text;

@@ -1,4 +1,4 @@
-//! 書庫的子命令：fields（自訂欄位）、books（列出書）、set（改值）、remove（移除書）、repair-pdf（修復掃描）。
+//! 書庫的子命令：fields（自訂欄位）、books（列出書）、set（改值）、remove（移除書）、repair-pdf（修復掃描）、rebuild-novel（重新產生小說）。
 
 use std::path::Path;
 
@@ -174,6 +174,16 @@ pub struct RemoveArgs {
 }
 
 #[derive(Debug, Args)]
+pub struct RebuildNovelArgs {
+    #[command(flatten)]
+    volume: Volume,
+    /// 要重新產生的書（寫法同 set）；不給時是書庫裡全部的 EPUB
+    books: Vec<String>,
+    #[command(flatten)]
+    apply: Apply,
+}
+
+#[derive(Debug, Args)]
 pub struct RepairPdfArgs {
     #[command(flatten)]
     volume: Volume,
@@ -307,4 +317,8 @@ pub fn remove_books(args: &RemoveArgs) -> Outcome {
 
 pub fn repair_pdfs(args: &RepairPdfArgs) -> Outcome {
     print_report(actions::library::repair_pdfs(&args.volume.volume, &args.books, args.apply.apply))
+}
+
+pub fn rebuild_novels(args: &RebuildNovelArgs) -> Outcome {
+    print_report(actions::library::rebuild_novels(&args.volume.volume, &args.books, args.apply.apply))
 }

@@ -8,6 +8,7 @@
 //!
 //! 3、4 任一步失敗時，已換掉的書檔從備份換回。
 
+pub mod novel;
 pub mod pdf;
 
 use std::fs;

@@ -83,6 +83,19 @@
 舊識別碼的留著（從備份放回原檔時還在）；書檔以暫存檔換上並比對，書目裡這本的識別碼換成新的（欄位與值不動）。
 換檔或寫書目失敗時，已換掉的書檔從備份換回。
 
+### rebuild-novel
+
+`rebuild-novel [<書>…]`：照現在的切章節規則（`zen:splitter` = `2`，見 `import`）把小說重新產生成 Zen 的文字 EPUB；不給書時是書庫裡全部的 EPUB。
+讀 EPUB（不壓縮或 deflate；`container.xml` → OPF 的 spine），每個 spine 項目的 `p`、`div`、`h1`～`h6`、`li`、`br`… 切成段落、照 Zen 收合，
+`h1`～`h6` 記成原本的章名。略過（列在預覽裡，不算失敗）：不是 EPUB、讀不懂、有 DRM（`encryption.xml`／`rights.xml`）、
+有圖（`img`／`svg`，重新產生會失去圖片）、已經是 `zen:splitter` 2 以上的 Zen 文字 EPUB。
+
+- 舊版 Zen 文字 EPUB 自己加的章名（「開頭」「第 N 部分」）先拿掉；章名照現在的規則重找，原本的章名除非明顯是內文（太長、像句子、「第三回合」這類）也留著
+  （收合後中文字之間的空白沒了，「序 雨夜」這種現在的規則認不出來）。
+- 書名、語言沿用 OPF 的 `dc:title`、`dc:language`（沒有時用檔名、`zh-Hant`）；檔名不變。
+- 換檔、備份、搬資料同 `repair-pdf`。閱讀進度、書籤、跳轉標記的 `{chapter, offset}`：舊位置換成全書第幾個字元，
+  對到同一段在新書的位置再換回（Zen 的 `docs/epub.md` 第 7 節）；落在拿掉的章名裡時移到下一段的開頭。PDF 型的位置不動。
+
 ## import：匯入書
 
 `import <檔案>… [--value 欄位=值]… [--encoding auto|utf-8-sig|gb18030|big5] [--keep-simplified] [--optimize-pdf] [--repair-pdf] [--apply]`

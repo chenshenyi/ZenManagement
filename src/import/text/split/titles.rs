@@ -182,6 +182,18 @@ pub fn is_title(line: &str) -> bool {
     !core.is_empty() && !reads_like_a_sentence(core) && (numbered(core) || volume(core) || word(core) || english(core))
 }
 
+/// 原本當成章名、但明顯是內文的行（重新切章節時拿掉這些舊章名）：太長、像句子、「第三回合」這類
+pub fn is_false_title(line: &str) -> bool {
+    let normalized = normalize(line);
+    let core = core(&normalized);
+    let unit_word = core.strip_prefix('第').is_some_and(|rest| {
+        let digits: String = rest.chars().take_while(|character| is_numeral(*character)).collect();
+        let word: String = rest.get(digits.len()..).unwrap_or_default().chars().take(2).collect();
+        !digits.is_empty() && NOT_TITLES.contains(&word.as_str())
+    });
+    collapse(line).chars().count() > TITLE_CHARS || reads_like_a_sentence(core) || unit_word
+}
+
 /// 數字的值：阿拉伯數字（半形、全形）、中文數字（「一百零三」「十二」「一〇二」）
 pub fn value(numerals: &str) -> Option<u32> {
     let digit = |character: char| {
@@ -350,6 +362,16 @@ mod tests {
             &format!("第一章{}", "長".repeat(40)),
         ] {
             assert!(!is_title(line), "{line}");
+        }
+    }
+
+    #[test]
+    fn old_titles_that_were_body_text() {
+        for line in ["第三回合他又輸了", "第一節課是數學。", "他說，好", &"長".repeat(41)] {
+            assert!(is_false_title(line), "{line}");
+        }
+        for line in ["序雨夜", "第一章開始", "番外篇", "尾聲"] {
+            assert!(!is_false_title(line), "{line}");
         }
     }
 

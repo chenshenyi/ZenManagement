@@ -13,7 +13,9 @@ use std::fs;
 use std::path::Path;
 
 pub use check::verify;
-pub use split::{Chapter, SPLITTER, split};
+pub use epub::chars;
+pub use split::{Chapter, OPENING, SPLITTER, resplit, split};
+pub use zip::read_any as unzip;
 
 use crate::problem::{Outcome, Problem};
 
@@ -42,13 +44,19 @@ pub fn collapse(raw: &str) -> String {
     output.trim_matches([' ', '\u{3000}']).to_owned()
 }
 
+/// 切好的章寫成 Zen 的文字 EPUB，寫好後讀回來檢查
+pub fn chapters_to_epub(chapters: &[Chapter], title: &str, language: &str) -> Outcome<Vec<u8>> {
+    let bytes = epub::build(chapters, &epub::Book::new(title, language))?;
+    verify(&bytes).map_err(|reason| Problem::Fatal(format!("轉出來的 EPUB 檢查不通過：{reason}")))?;
+    Ok(bytes)
+}
+
 /// 把 UTF-8 的 txt 轉成 Zen 的文字 EPUB，寫到 `output`，寫好後讀回來檢查
 pub fn txt_to_epub(text: &str, title: &str, language: &str, output: &Path) -> Outcome {
     let chapters = split(text);
     if chapters.is_empty() {
         return Err(Problem::Usage(format!("「{title}」沒有任何文字")));
     }
-    let bytes = epub::build(&chapters, &epub::Book::new(title, language))?;
-    verify(&bytes).map_err(|reason| Problem::Fatal(format!("轉出來的 EPUB 檢查不通過：{reason}")))?;
+    let bytes = chapters_to_epub(&chapters, title, language)?;
     fs::write(output, bytes).map_err(|error| Problem::Fatal(format!("寫不了 {}：{error}", output.display())))
 }

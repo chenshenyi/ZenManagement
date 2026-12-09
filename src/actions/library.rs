@@ -1,4 +1,4 @@
-//! 書庫的動作：自訂欄位、改書的值（一本或批次）、移除書、修復掃描的 PDF。
+//! 書庫的動作：自訂欄位、改書的值（一本或批次）、移除書、修復掃描的 PDF、重新產生小說。
 
 use std::path::Path;
 
@@ -7,6 +7,7 @@ use crate::device::database::EJECT_NOTICE;
 use crate::device::report::format_size;
 use crate::library::fields::{self, Change};
 use crate::library::removing::{lines as removal_lines, remove, removed_books_dir};
+use crate::library::replacing::novel::{self, is_epub, skip_reason};
 use crate::library::replacing::pdf::{is_pdf, repaired};
 use crate::library::replacing::{backup_dir, replace};
 use crate::library::values::{self, Mode, set};
@@ -191,6 +192,65 @@ pub fn repair_pdfs(volume: &Path, queries: &[String], apply: bool) -> Outcome<Re
     finished.push(format!("已修復 {} 本；原檔在 {}。", books.len(), display(&directory)));
     finished.push(EJECT_NOTICE.to_owned());
     Ok(Report::done(finished))
+}
+
+/// 重新產生小說：照現在的切章節規則重新切、寫成 Zen 的文字 EPUB；原檔備份到電腦，進度換算到新書。
+/// 沒指定書時是書庫裡全部的 EPUB；有圖、有 DRM、已經是最新規則的略過
+pub fn rebuild_novels(volume: &Path, queries: &[String], apply: bool) -> Outcome<Report> {
+    let session = Session::open(volume)?;
+    let books = if queries.is_empty() {
+        session.books().into_iter().filter(is_epub).collect()
+    } else {
+        chosen(&session, queries)?
+    };
+    let local = Local::from_environment()?;
+    let (mut lines, mut skipped, mut sources) = (Vec::new(), Vec::new(), Vec::new());
+    for book in books {
+        let reason = if is_epub(&book) {
+            match novel::open(&session, &book) {
+                Ok(source) => {
+                    let reason = skip_reason(&source).map(str::to_owned);
+                    if reason.is_none() {
+                        lines.push(format!("重新產生 {}（{}）", book.file, book.title));
+                        sources.push((book.clone(), source));
+                    }
+                    reason
+                }
+                Err(problem) => Some(format!("讀不懂（{problem}）")),
+            }
+        } else {
+            Some("不是 EPUB".to_owned())
+        };
+        if let Some(reason) = reason {
+            skipped.push(format!("  {}：{reason}", book.file));
+        }
+    }
+    if !skipped.is_empty() {
+        lines.push(format!("略過 {} 本：", skipped.len()));
+        lines.append(&mut skipped);
+    }
+    if sources.is_empty() {
+        lines.push("沒有要重新產生的書。".to_owned());
+        return Ok(Report::done(lines));
+    }
+    lines.push(format!(
+        "照現在的規則重新切章節；原檔備份到電腦的 {}，閱讀進度、書籤換算到新書的同一段。",
+        display(&backup_dir(&local))
+    ));
+    if !apply {
+        return Ok(Report::preview(lines));
+    }
+    let mut replacements = Vec::new();
+    let mut done = Vec::new();
+    for (book, source) in &sources {
+        let rebuilt = novel::rebuilt(&session, book, source)?;
+        done.push(format!("{}：{} 章 → {} 章", book.file, rebuilt.old_chapters, rebuilt.new_chapters));
+        replacements.push(rebuilt.replacement);
+    }
+    let directory = replace(&session, &replacements, &local)?;
+    done.push(format!("已重新產生 {} 本；原檔在 {}。", replacements.len(), display(&directory)));
+    done.push(EJECT_NOTICE.to_owned());
+    Ok(Report::done(done))
 }
 
 /// 移除書：書檔移到電腦，書目拿掉

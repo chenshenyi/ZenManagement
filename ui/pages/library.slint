@@ -98,6 +98,12 @@ export component LibraryPage inherits HorizontalLayout {
                     clicked => { AppState.check-all(false); }
                 }
                 ActionButton {
+                    text: "重新產生小說…";
+                    kind: ButtonStyle.normal;
+                    enabled: AppState.checked-count > 0 || AppState.has-selection;
+                    clicked => { AppState.rebuild-books(); }
+                }
+                ActionButton {
                     text: "修復掃描…";
                     kind: ButtonStyle.normal;
                     enabled: AppState.checked-count > 0 || AppState.has-selection;

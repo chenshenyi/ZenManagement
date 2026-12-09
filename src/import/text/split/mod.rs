@@ -15,7 +15,7 @@ const FILE_BYTES: usize = 8192;
 /// 整本沒有章名時，幾個小檔算一章
 const FILES_PER_PART: usize = 10;
 /// 第一個章名之前的文字自己一章，章名是這個
-const OPENING: &str = "開頭";
+pub const OPENING: &str = "開頭";
 
 /// 一章：章名與切好的小檔（每個小檔是幾段文字；第一個小檔另外以章名開頭）
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,8 +50,21 @@ pub fn split(text: &str) -> Vec<Chapter> {
     chapters(raw.iter().zip(marks).map(|(line, title)| (collapse(line), title)))
 }
 
+/// 重新切章節：(收合後的一段, 原本是不是章名)。章名照現在的規則重找；原本的章名除非明顯是內文（`is_false_title`），
+/// 也留著（收合後中文字之間的空白沒了，「序 雨夜」變成「序雨夜」，現在的規則認不出來）
+pub fn resplit(lines: &[(String, bool)]) -> Vec<Chapter> {
+    let texts: Vec<&str> = lines.iter().map(|(text, _)| text.as_str()).collect();
+    let marks = titles::find(&texts);
+    chapters(
+        lines
+            .iter()
+            .zip(marks)
+            .map(|((text, old), found)| (text.clone(), found || (*old && !titles::is_false_title(text)))),
+    )
+}
+
 /// 依序的 (收合後的一行, 是不是章名) 組成章
-pub fn chapters(lines: impl IntoIterator<Item = (String, bool)>) -> Vec<Chapter> {
+fn chapters(lines: impl IntoIterator<Item = (String, bool)>) -> Vec<Chapter> {
     let mut chapters: Vec<(String, Vec<String>)> = Vec::new();
     let mut titled = false;
     for (line, title) in lines {

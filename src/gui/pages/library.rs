@@ -9,7 +9,7 @@ use std::sync::Arc;
 use slint::Model as _;
 
 use super::{join_values, model, split_values, strings, value_rows};
-use crate::actions::library::{Edit, edit, remove_books, repair_pdfs};
+use crate::actions::library::{Edit, edit, rebuild_novels, remove_books, repair_pdfs};
 use crate::device::natural::natural_order;
 use crate::gui::shell::{Gui, State};
 use crate::gui::ui::{BookRow, DialogKind};
@@ -243,6 +243,15 @@ pub fn remove(gui: &Rc<Gui>) {
         return;
     }
     gui.propose("移除書", "移除", true, Arc::new(move |apply| remove_books(&volume, &ids, apply)));
+}
+
+/// 重新產生勾選的小說；沒有勾選時是選到的那本
+pub fn rebuild(gui: &Rc<Gui>) {
+    let (ids, volume) = targets(gui);
+    if ids.is_empty() {
+        return;
+    }
+    gui.propose("重新產生小說", "重新產生", false, Arc::new(move |apply| rebuild_novels(&volume, &ids, apply)));
 }
 
 /// 修復勾選的 PDF（掃描的樂譜、講義）；沒有勾選時修復選到的那本

@@ -63,7 +63,9 @@ pub const TAB_CHOICES: [(&str, &str); 7] = [
 /// Zen 沒設定時的分頁列
 pub const DEFAULT_TABS: [&str; 6] = ["contents", "bookmarks", "display", "light", "rotate", "jumps"];
 
-/// 書庫的篩選（`[filter]`，欄位對應多個值）只在 Zen 上設定，這裡不列，原樣保留
+/// 書庫的篩選（`[filter]`，欄位對應多個值）是 Zen 正式的設定，只在 Zen 上勾選：這裡不列、不改，也不算不認得，原樣保留
+pub const FILTER_TABLE: &str = "filter";
+
 pub const KEYS: [Key; 16] = [
     Key {
         name: "font-size", label: "EPUB 字級（像素）", kind: Kind::Float { min: 16.0, max: 160.0 }, default: "44"
@@ -265,10 +267,12 @@ impl Settings {
         parts.try_fold(self.table.get(first)?, |value, part| value.as_table()?.get(part))
     }
 
-    /// 不認得的鍵與原始值（TOML 的寫法）：上層的鍵，或表格裡的一層（`filter.作者`）；寫回時原樣保留
+    /// 不認得的鍵與原始值（TOML 的寫法）：上層的鍵，或表格裡的一層（`light.schedule`）；寫回時原樣保留。
+    /// 書庫的篩選（[`FILTER_TABLE`]）由 Zen 管，不算
     pub fn unknown(&self) -> Vec<(String, String)> {
         self.table
             .iter()
+            .filter(|(name, _)| name.as_str() != FILTER_TABLE)
             .flat_map(|(name, value)| {
                 value.as_table().map_or_else(
                     || vec![(name.clone(), value.to_string())],
@@ -356,12 +360,19 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let layout = Layout::of(directory.path());
         fs::create_dir_all(&layout.config).unwrap();
-        fs::write(layout.settings(), "font-size = 44.0\nsort = \"recent\"\nfuture-key = 1\n\n[light]\non = true\n")
+        fs::write(
+            layout.settings(),
+            "font-size = 44.0\nsort = \"recent\"\nfuture-key = 1\n\n[light]\non = true\n\n[filter]\nauthor = [\"x\"]\nfield = \"a\"\n",
+        )
             .unwrap();
         let mut settings = Settings::load(&layout).unwrap();
         assert_eq!(settings.get("light.on"), Some(&Value::Boolean(true)));
         let unknown = vec![("future-key".to_owned(), "1".to_owned()), ("sort".to_owned(), "\"recent\"".to_owned())];
-        assert_eq!(settings.unknown(), unknown, "原始值照 TOML 的寫法");
+        assert_eq!(
+            settings.unknown(),
+            unknown,
+            "原始值照 TOML 的寫法；filter（含舊版的 field／value）由 Zen 管，不算不認得"
+        );
         settings.set("sort.by", Value::String("added".to_owned()));
         settings.set("light.warmth", Value::Integer(5));
         assert!(settings.reset("font-size"));

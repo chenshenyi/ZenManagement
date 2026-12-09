@@ -109,6 +109,7 @@
 - `settings set 鍵=值…`：照型別與範圍檢查（Zen 讀到型別不對的檔會整個改用預設值），數字欄位一律寫成浮點數（Zen 是 f32）。
   上層不是表格時（舊版的 `sort = "recent"`）換成表格。
 - `settings reset 鍵…`：拿掉值，讓 Zen 用預設值；空了的表格一起拿掉。
+- 書庫的篩選（`[filter]`，每個欄位勾選多個值）只在 Zen 上設定，這裡不列也不改，當成不認得的鍵原樣保留。
 - 寫回經 `zen::storage::write`（備份在 `backups/settings/`）；檔案格式錯時拒絕改寫（exit 3）。
 
 | 鍵 | 範圍 | 預設 |
@@ -125,7 +126,7 @@
 | `light.warmth` | 0～10 | 3 |
 | `tabs` | 依序列出：目錄、顯示調整、燈光調整、旋轉、翻轉、跳轉（最多 6 個，逗號或頓號分隔；寫成鍵名 `contents` 等也可以） | 目錄、顯示調整、燈光調整、旋轉、跳轉 |
 | `sort.by` | recent、added、file、field | recent |
-| `sort.field`、`filter.field`、`filter.value` | 文字 | 空白 |
+| `sort.field` | 文字 | 空白 |
 | `sort.descending` | true／false | false |
 
 ## install-zen：安裝或更新 Zen

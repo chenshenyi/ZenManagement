@@ -62,7 +62,8 @@ pub const TAB_CHOICES: [(&str, &str); 6] = [
 /// Zen 沒設定時的分頁列
 pub const DEFAULT_TABS: [&str; 5] = ["contents", "display", "light", "rotate", "jumps"];
 
-pub const KEYS: [Key; 16] = [
+/// 書庫的篩選（`[filter]`，欄位對應多個值）只在 Zen 上設定，這裡不列，原樣保留
+pub const KEYS: [Key; 14] = [
     Key {
         name: "font-size", label: "EPUB 字級（像素）", kind: Kind::Float { min: 16.0, max: 160.0 }, default: "44"
     },
@@ -120,8 +121,6 @@ pub const KEYS: [Key; 16] = [
         name: "sort.field", label: "依哪個自訂欄位排序（sort.by = field）", kind: Kind::Text, default: ""
     },
     Key { name: "sort.descending", label: "反向排序", kind: Kind::Bool, default: "false" },
-    Key { name: "filter.field", label: "篩選的欄位（空白不篩選）", kind: Kind::Text, default: "" },
-    Key { name: "filter.value", label: "篩選的值", kind: Kind::Text, default: "" },
 ];
 
 pub fn key(name: &str) -> Result<&'static Key, String> {

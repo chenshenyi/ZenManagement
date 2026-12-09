@@ -24,9 +24,9 @@ export component KoboPage inherits ScrollView {
         alignment: start;
         Section {
             title: "Zen";
-            message: "安裝或更新 Kobo 上的 Zen（要先裝好 NickelMenu，只支援 Kobo Sage）：下載 GitHub 上最新的版本，下載不到時用這個 app 帶的。裝好後退出、拔掉 USB，從 NickelMenu 的「Zen」啟動。";
+            message: "安裝或更新 Kobo 上的 Zen（只支援 Kobo Sage）：下載 GitHub 上最新的版本，下載不到時用這個 app 帶的。Zen 從 NickelMenu 啟動，沒裝時一起裝。裝好後退出、拔掉 USB（要裝 NickelMenu 時 Kobo 會先安裝並重新開機），點主畫面底下的「Zen」。";
             Text {
-                text: "Kobo 上：\{AppState.zen-installed}　　這個 app 帶的：\{AppState.zen-bundled}";
+                text: "Kobo 上：\{AppState.zen-installed}　　這個 app 帶的：\{AppState.zen-bundled}\nNickelMenu：\{AppState.nickel-menu}";
                 color: Theme.text;
                 font-size: Theme.font-body;
                 wrap: word-wrap;
@@ -39,7 +39,13 @@ export component KoboPage inherits ScrollView {
                     enabled: AppState.connected && AppState.can-install;
                     clicked => { AppState.install-zen(); }
                 }
+                ActionButton {
+                    text: "重新安裝 NickelMenu…";
+                    enabled: AppState.connected;
+                    clicked => { AppState.install-nickel-menu(); }
+                }
             }
+            Caption { text: "Kobo 更新韌體後主畫面的「Zen」不見時，重新安裝 NickelMenu。"; }
         }
         Section {
             title: "從 Kobo 原廠書庫搬移";

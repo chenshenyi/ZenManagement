@@ -17,6 +17,7 @@ use crate::paths::{Local, display};
 use crate::problem::{Outcome, Problem};
 use crate::zen::install;
 use crate::zen::layout::Layout;
+use crate::zen::nickelmenu::{self, State as MenuState};
 use crate::zen::release::ZenDist;
 
 const KOBO_FOLDER: &str = ".kobo";
@@ -61,18 +62,48 @@ pub fn migrate(volume: &Path, delete_shelves: bool, apply: bool) -> Outcome<Repo
     Ok(Report::done(lines))
 }
 
-/// 安裝或更新 Kobo 上的 Zen
+/// 安裝或更新 Kobo 上的 Zen；沒有 `NickelMenu` 時一起放它的安裝檔
 pub fn install_zen(volume: &Path, zen: &ZenDist, apply: bool) -> Outcome<Report> {
     let plan = install::plan(volume, &zen.dist)?;
+    let menu = nickelmenu::state(volume);
     let mut lines = vec![format!("來源：{}", zen.source)];
     lines.extend(install::lines(&plan));
-    if plan.is_current() || !apply {
-        return Ok(Report { lines, pending: !plan.is_current() });
+    lines.push(if menu == MenuState::Missing {
+        nickelmenu::plan_line()
+    } else {
+        format!("NickelMenu：{}", nickelmenu::describe(menu))
+    });
+    let pending = !plan.is_current() || menu == MenuState::Missing;
+    if !pending || !apply {
+        return Ok(Report { lines, pending });
     }
     let count = install::apply(volume, &plan)?;
-    lines.push(format!("已安裝 {count} 個檔。退出 Kobo、拔掉 USB 後，從 NickelMenu 的「Zen」啟動。"));
+    lines.push(format!("已安裝 {count} 個 Zen 的檔。"));
+    if menu == MenuState::Missing {
+        nickelmenu::apply(volume).map_err(|problem| problem.with_note(&format!("Zen 已經裝好（{count} 個檔）。")))?;
+        lines.push(format!("已放好 NickelMenu {} 的安裝檔。", nickelmenu::VERSION));
+    }
+    lines.push(START_HINT.to_owned());
     Ok(Report::done(lines))
 }
+
+/// 重新放 `NickelMenu` 的安裝檔（韌體更新後 Zen 的按鈕不見時用）；不管 Kobo 上看起來有沒有裝
+pub fn install_nickel_menu(volume: &Path, apply: bool) -> Outcome<Report> {
+    let mut lines = vec![
+        format!("Kobo 上的 NickelMenu：{}", nickelmenu::describe(nickelmenu::state(volume))),
+        nickelmenu::plan_line(),
+    ];
+    if !apply {
+        return Ok(Report { lines, pending: true });
+    }
+    nickelmenu::apply(volume)?;
+    lines.push(format!("已放好 NickelMenu {} 的安裝檔。", nickelmenu::VERSION));
+    lines.push(START_HINT.to_owned());
+    Ok(Report::done(lines))
+}
+
+const START_HINT: &str =
+    "退出 Kobo、拔掉 USB 後（要裝 NickelMenu 時 Kobo 會先安裝並重新開機），點主畫面底下的「Zen」啟動。";
 
 /// 清理 macOS 的殘留；中途失敗時已完成的步驟接在錯誤訊息後面
 pub fn clean(volume: &Path, apply: bool) -> Outcome<Report> {

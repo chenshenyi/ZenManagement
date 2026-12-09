@@ -13,8 +13,6 @@ pub const CACHE_RELATIVE: &str = ".cache/zen";
 pub const STATE_RELATIVE: &str = ".local/state/zen";
 /// 程式本身（NickelMenu 的慣例）
 pub const PROGRAM_RELATIVE: &str = ".adds/zen";
-/// `NickelMenu` 的資料夾：沒有就是沒裝 `NickelMenu`
-pub const NICKEL_MENU_RELATIVE: &str = ".adds/nm";
 pub const BOOKS_DIR: &str = "books";
 pub const SCREENSAVER_DIR: &str = "screensaver";
 pub const CATALOG_FILE: &str = "library.json";

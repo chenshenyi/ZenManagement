@@ -146,11 +146,23 @@
 
 - 預覽第一行是來源：「最新的 release（版本 commit）」、「app 內建的（…）」或指定的資料夾。
 
-- 只裝在 Kobo Sage（`.kobo/version` 第 6 欄結尾是 `383`）、而且裝了 NickelMenu（有 `.adds/nm`）的 Kobo；否則 exit 3。
+- 只裝在 Kobo Sage（`.kobo/version` 第 6 欄結尾是 `383`）；否則 exit 3。
+- 沒有 NickelMenu（沒有 `.adds/nm/doc`，它是 NickelMenu 的 `KoboRoot.tgz` 解出來的；Zen 的 `.adds/nm/zen` 不算）時一起放它的安裝檔，
+  做法同 `install-nickelmenu`；預覽最後一行寫 NickelMenu 的狀態或要做的事。Zen 的檔裝好、NickelMenu 失敗時，錯誤訊息後面註明 Zen 已裝好。
 - `zen/` 的檔複製到 `.adds/zen/`、`nm/zen` 複製到 `.adds/nm/zen`；跟 Kobo 上相同的檔不複製。只新增或覆蓋，不刪 Kobo 上任何東西；
   Zen 的設定、書庫、進度與筆跡在 XDG 的資料夾，不受影響。
 - 每個檔走暫存檔 rename、寫後比對；`VERSION`（「版本 commit」）最後寫，中途失敗時 Kobo 上的版本號還是舊的，重新安裝即可。
 - 預覽寫出 Kobo 上的版本、要裝的版本與要新增或更新的檔。
+
+## install-nickelmenu：安裝 NickelMenu
+
+用 `curl` 下載 NickelMenu 官方 release 固定版本（`nickelmenu::VERSION`，目前 v0.6.0）的 `KoboRoot.tgz`，SHA-256 跟程式裡記的相同才放進
+Kobo 的 `.kobo/KoboRoot.tgz`（暫存檔 rename、寫後比對，失敗時刪掉，不留不完整的安裝檔）。退出 USB 後 Kobo 自己解開、裝進系統分割區並重新開機。
+不管 Kobo 上看起來有沒有裝都放（韌體更新後 Zen 的按鈕不見時用）。
+
+- `.kobo/KoboRoot.tgz` 已經是同一個檔：什麼都不做；是別的檔（其他還沒裝的更新）：不覆蓋，exit 3。
+- 下載不到、內容不符：exit 1，Kobo 上不留檔。
+- 換 NickelMenu 版本時連 `SHA256` 一起換（`shasum -a 256 KoboRoot.tgz`）。
 
 ## clean：清理 macOS 的殘留
 

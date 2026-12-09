@@ -42,17 +42,22 @@ pub fn download_latest() -> Outcome<Downloaded> {
 fn download(url: &str) -> Outcome<Downloaded> {
     let folder = tempfile::tempdir().map_err(|error| Problem::Fatal(format!("建不了暫存目錄：{error}")))?;
     let archive = folder.path().join("zen-dist.tar.gz");
-    run(
-        Command::new("curl")
-            .args(["--fail", "--silent", "--show-error", "--location", "--max-time", TIMEOUT_SECONDS, "--output"])
-            .arg(&archive)
-            .arg(url),
-        &format!("下載不到最新的 Zen（{url}）"),
-    )?;
+    fetch(url, &archive, &format!("下載不到最新的 Zen（{url}）"))?;
     let dist = folder.path().join("zen-dist");
     fs::create_dir_all(&dist).map_err(|error| Problem::Fatal(format!("建不了 {}：{error}", dist.display())))?;
     run(Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&dist), "解不開下載的 Zen 發佈檔")?;
     Ok(Downloaded { _folder: folder, dist })
+}
+
+/// 用系統的 `curl` 把 `url` 下載到 `output`
+pub(super) fn fetch(url: &str, output: &Path, failure: &str) -> Outcome {
+    run(
+        Command::new("curl")
+            .args(["--fail", "--silent", "--show-error", "--location", "--max-time", TIMEOUT_SECONDS, "--output"])
+            .arg(output)
+            .arg(url),
+        failure,
+    )
 }
 
 fn run(command: &mut Command, failure: &str) -> Outcome {

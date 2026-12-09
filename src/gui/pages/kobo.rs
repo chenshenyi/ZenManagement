@@ -12,6 +12,7 @@ use crate::gui::ui::{DialogKind, InfoRow};
 use crate::paths::Local;
 use crate::problem::Problem;
 use crate::zen::install::{bundled_dist, dist_version, installed_version};
+use crate::zen::nickelmenu;
 use crate::zen::release::{self, Source};
 
 const UNKNOWN: &str = "（不知道）";
@@ -31,6 +32,8 @@ pub fn refresh(gui: &Rc<Gui>) {
         |dist| dist_version(dist).unwrap_or_else(|| UNKNOWN.to_owned()),
     );
     globals.set_zen_installed(installed.into());
+    let menu = if connected { nickelmenu::describe(nickelmenu::state(&volume)) } else { UNKNOWN.to_owned() };
+    globals.set_nickel_menu(menu.into());
     globals.set_zen_bundled(bundled.into());
     // 安裝預設下載最新的 release，沒有內建的發佈檔也能裝
     globals.set_can_install(true);
@@ -57,6 +60,12 @@ pub fn install(gui: &Rc<Gui>) {
             Err(problem) => gui.show_error(TITLE, problem.message()),
         },
     );
+}
+
+/// 重新放 `NickelMenu` 的安裝檔（確認後才下載）
+pub fn install_nickel_menu(gui: &Rc<Gui>) {
+    let volume = gui.volume();
+    gui.propose("安裝 NickelMenu", "安裝", false, Arc::new(move |apply| actions::install_nickel_menu(&volume, apply)));
 }
 
 pub fn migrate(gui: &Rc<Gui>) {

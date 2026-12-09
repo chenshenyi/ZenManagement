@@ -71,7 +71,7 @@ enum Command {
     Screensaver(screensaver::ScreensaverArgs),
     /// 列出或修改 Zen 的設定（沒有子命令時列出）
     Settings(settings::SettingsArgs),
-    /// 安裝或更新 Kobo 上的 Zen（.adds/zen 與 `NickelMenu` 的選單項目；預設只預覽）
+    /// 安裝或更新 Kobo 上的 Zen（.adds/zen 與 `NickelMenu` 的選單項目，沒有 `NickelMenu` 時一起放它的安裝檔；預設只預覽）
     InstallZen {
         #[command(flatten)]
         volume: Volume,
@@ -81,6 +81,14 @@ enum Command {
         /// 用 .app 內建的發佈檔，不下載（預設下載 Zen 最新的 GitHub release）
         #[arg(long)]
         bundled: bool,
+        /// 真的執行
+        #[arg(long)]
+        apply: bool,
+    },
+    /// 重新放 `NickelMenu` 的安裝檔（韌體更新後 Zen 的按鈕不見時用；預設只預覽）
+    InstallNickelmenu {
+        #[command(flatten)]
+        volume: Volume,
         /// 真的執行
         #[arg(long)]
         apply: bool,
@@ -148,6 +156,9 @@ pub fn run(cli: &Cli) -> Outcome {
                 (None, false) => Source::Latest { fallback: false },
             };
             print_report(actions::install_zen(&volume.volume, &release::prepare(source)?, *apply))
+        }
+        Command::InstallNickelmenu { volume, apply } => {
+            print_report(actions::install_nickel_menu(&volume.volume, *apply))
         }
         Command::Clean { volume, apply } => print_report(actions::clean(&volume.volume, *apply)),
         Command::Eject { volume, ignore_interrupted } => eject_kobo(&volume.volume, *ignore_interrupted),

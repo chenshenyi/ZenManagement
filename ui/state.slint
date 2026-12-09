@@ -115,6 +115,7 @@ export global AppState {
     // Kobo 與 Zen
     in property <string> zen-installed;
     in property <string> zen-bundled;
+    in property <string> nickel-menu;
     in property <bool> can-install;
     in-out property <bool> keep-shelves;
     in property <[InfoRow]> locations;
@@ -169,6 +170,7 @@ export global AppState {
     callback tabs-reset();
 
     callback install-zen();
+    callback install-nickel-menu();
     callback migrate();
     callback clean();
     callback open-backups();

@@ -13,7 +13,7 @@
   可同時指定欄位值；不用退出重新連線。
 - **螢幕保護**（`screensaver`）：加入 PNG、JPEG 當 Zen 的休眠畫面（轉成灰階、Sage 螢幕大小的 PNG），移除的移到電腦的 `~/zen-removed/`。
 - **Zen 的設定**（`settings`）：字級、行高、段距、留白、筆粗、重刷頻率、方向、自動休眠的時間、閱讀時下方的按鈕（例如把旋轉換成翻轉）、前光、書庫排序（篩選在 Zen 上勾選）；檢查範圍後才寫，不認得的鍵保留。
-- **安裝 Zen**（`install-zen`）：安裝或更新 Kobo 上的 Zen（要先裝好 NickelMenu，只支援 Kobo Sage）。
+- **安裝 Zen**（`install-zen`）：安裝或更新 Kobo 上的 Zen（只支援 Kobo Sage）；Kobo 上沒有 NickelMenu 時一起裝（下載官方 release 的安裝檔，退出 USB 後 Kobo 自己安裝並重新開機）。韌體更新後「Zen」按鈕不見時用「重新安裝 NickelMenu」（`install-nickelmenu`）。
   預設下載 [Zen 最新的 release](https://github.com/chenshenyi/Zen/releases/latest)，下載不到時視窗改用 .app 打包時內建的；命令列可用 `--bundled` 或 `--from <Zen repo>/target/zen-dist`。
 - **清理**（`clean`）：刪掉 macOS 在 Kobo 上留下的 `._*`、`.DS_Store`、Finder 垃圾桶與 Spotlight 索引，並停止索引。
 - **退出**（`eject`）：安全退出 Kobo。
@@ -51,6 +51,7 @@ mise run zen -- eject
 - 匯入 TXT 時簡轉繁要裝 OpenCC（`mise install` 會裝）；TXT 轉成 Zen 的文字 EPUB 不用其他工具。
 - 書城買的書（有 DRM）不搬。
 - Kobo 的書櫃標記刪除後，Kobo 連上網路時會把刪除同步到 Kobo 帳號。
+- NickelMenu 是第三方的 Kobo 外掛（裝進 Kobo 的系統分割區），Kobo 改版後可能要等 NickelMenu 更新才能用；這個 app 裝的是固定版本（目前 v0.6.0）。
 
 ## 授權
 

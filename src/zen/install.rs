@@ -1,5 +1,5 @@
 //! 安裝或更新 Kobo 上的 Zen：把 Zen 的發佈檔（Zen repo 的 `mise run build` 產生的 `zen-dist/`，打包時放進 .app 的 Resources）
-//! 複製到 `.adds/zen/` 與 `NickelMenu` 的選單項目 `.adds/nm/zen`。只新增或覆蓋 Zen 的程式檔，不刪 Kobo 上任何東西；
+//! 複製到 `.adds/zen/` 與 `NickelMenu` 的選單項目 `.adds/nm/zen`（沒裝 `NickelMenu` 時由 `actions::install_zen` 一起放安裝檔，見 `nickelmenu`）。只新增或覆蓋 Zen 的程式檔，不刪 Kobo 上任何東西；
 //! 設定、書庫、進度與筆跡在 XDG 的資料夾，不受影響。每個檔走暫存檔 rename、寫後比對；`VERSION` 最後寫，
 //! 中途失敗時 Kobo 上的版本號不會宣稱已經更新。
 
@@ -11,7 +11,7 @@ use crate::device::database::{digest, replace_with};
 use crate::device::layout::disk_usage;
 use crate::device::report::format_size;
 use crate::problem::{Outcome, Problem};
-use crate::zen::layout::{NICKEL_MENU_RELATIVE, PROGRAM_RELATIVE};
+use crate::zen::layout::PROGRAM_RELATIVE;
 
 /// 發佈檔裡的程式資料夾與選單項目
 const DIST_PROGRAM: &str = "zen";
@@ -83,7 +83,7 @@ pub fn dist_version(dist: &Path) -> Option<String> {
     read_version(&dist.join(DIST_PROGRAM).join(VERSION_FILE))
 }
 
-/// 只裝在 Kobo Sage、裝了 `NickelMenu` 的 Kobo
+/// 只裝在 Kobo Sage
 fn check_device(volume: &Path) -> Outcome {
     let shown = volume.display();
     if !volume.join(".kobo").is_dir() {
@@ -95,9 +95,6 @@ fn check_device(volume: &Path) -> Outcome {
         .unwrap_or_default();
     if !model.ends_with(SAGE_MODEL) {
         return Err(Problem::Refused(format!("這台 Kobo 的型號是「{model}」，Zen 只支援 Kobo Sage（{SAGE_MODEL}）。")));
-    }
-    if !volume.join(NICKEL_MENU_RELATIVE).is_dir() {
-        return Err(Problem::Refused("Kobo 上沒有 NickelMenu（.adds/nm），請先安裝；Zen 從它的選單啟動。".to_owned()));
     }
     Ok(())
 }
@@ -274,13 +271,14 @@ mod tests {
     }
 
     #[test]
-    fn refuses_other_models_and_missing_nickel_menu() {
+    fn refuses_other_models() {
         let root = tempfile::tempdir().unwrap();
         let dist = dist(root.path(), "0.1.0", "v1");
         let other = kobo(root.path(), "382");
         assert!(plan(&other, &dist).is_err_and(|problem| problem.message().contains("Kobo Sage")));
+        // 沒有 NickelMenu 也能裝（安裝檔另外放）
         fs::write(other.join(VERSION_RELATIVE), "N0,4.9,4.38,4.38,4.38,00000000-0000-0000-0000-000000000383").unwrap();
         fs::remove_dir(other.join(".adds/nm")).unwrap();
-        assert!(plan(&other, &dist).is_err_and(|problem| problem.message().contains("NickelMenu")));
+        assert!(plan(&other, &dist).is_ok());
     }
 }

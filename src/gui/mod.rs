@@ -75,6 +75,7 @@ fn connect_others(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_tabs_save, |gui| settings::save_tabs(&gui));
     on!(gui, globals, on_tabs_reset, |gui| settings::reset(&gui, "tabs"));
     on!(gui, globals, on_install_zen, |gui| kobo::install(&gui));
+    on!(gui, globals, on_install_nickel_menu, |gui| kobo::install_nickel_menu(&gui));
     on!(gui, globals, on_migrate, |gui| kobo::migrate(&gui));
     on!(gui, globals, on_clean, |gui| kobo::clean(&gui));
     on!(gui, globals, on_open_backups, |gui| kobo::open_backups(&gui));

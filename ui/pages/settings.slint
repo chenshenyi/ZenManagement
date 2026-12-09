@@ -4,86 +4,92 @@ import { CheckBox, ComboBox, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { ActionButton, ButtonStyle, Caption, Card, SectionTitle, TextField } from "../widgets.slint";
 import { AppState } from "../state.slint";
+import { TabButtonsSection } from "tabs.slint";
 
-export component SettingsPage inherits VerticalLayout {
-    padding: Theme.page-padding;
-    spacing: 14px;
-    SectionTitle { text: "Zen 的設定"; }
-    Caption { text: "下次啟動 Zen 時生效。檢查範圍後才寫，設定檔裡不認得的鍵原樣保留。\{AppState.settings-file}"; }
-    Card {
-        vertical-stretch: 1;
-        ScrollView {
+// 整頁一起捲動：一般設定與「閱讀時下方的按鈕」兩塊都照內容的高度
+export component SettingsPage inherits ScrollView {
+    VerticalLayout {
+        padding: Theme.page-padding;
+        spacing: 14px;
+        alignment: start;
+        SectionTitle { text: "Zen 的設定"; }
+        Caption { text: "下次啟動 Zen 時生效。檢查範圍後才寫，設定檔裡不認得的鍵原樣保留。\{AppState.settings-file}"; }
+        Card {
+            // 整頁一起捲動，卡片照內容的高度
             VerticalLayout {
-                padding: 10px;
-                spacing: 4px;
-                alignment: start;
-                for row[index] in AppState.settings: HorizontalLayout {
-                    height: 44px;
-                    spacing: 12px;
-                    padding-left: 8px;
-                    padding-right: 8px;
-                    VerticalLayout {
-                        alignment: center;
-                        horizontal-stretch: 1;
-                        Text {
-                            text: row.label;
-                            color: Theme.text;
-                            font-size: Theme.font-body;
-                            overflow: elide;
+                VerticalLayout {
+                    padding: 10px;
+                    spacing: 4px;
+                    alignment: start;
+                    for row[index] in AppState.settings: HorizontalLayout {
+                        height: 44px;
+                        spacing: 12px;
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: row.label;
+                                color: Theme.text;
+                                font-size: Theme.font-body;
+                                overflow: elide;
+                            }
+                            Caption {
+                                text: row.is-default ? "\{row.key}（預設）" : row.key;
+                                wrap: no-wrap;
+                            }
                         }
-                        Caption {
-                            text: row.is-default ? "\{row.key}（預設）" : row.key;
-                            wrap: no-wrap;
+                        if row.kind == 0: TextField {
+                            width: 180px;
+                            y: (parent.height - self.height) / 2;
+                            text: row.text;
+                            placeholder: "預設 \{row.default-text}";
+                            edited(value) => { AppState.settings[index].text = value; }
+                        }
+                        if row.kind == 1: CheckBox {
+                            width: 180px;
+                            text: "開";
+                            checked: row.on;
+                            toggled => { AppState.settings[index].on = self.checked; }
+                        }
+                        if row.kind == 2: ComboBox {
+                            width: 180px;
+                            model: row.choices;
+                            current-index: row.choice;
+                            selected => { AppState.settings[index].choice = self.current-index; }
+                        }
+                        ActionButton {
+                            text: "預設…";
+                            kind: ButtonStyle.ghost;
+                            enabled: !row.is-default;
+                            y: (parent.height - self.height) / 2;
+                            clicked => { AppState.setting-reset(row.key); }
                         }
                     }
-                    if row.kind == 0 || row.kind == 3: TextField {
-                        width: row.kind == 3 ? 360px : 180px;
-                        y: (parent.height - self.height) / 2;
-                        text: row.text;
-                        placeholder: "預設 \{row.default-text}";
-                        edited(value) => { AppState.settings[index].text = value; }
+                    if AppState.settings.length == 0: Text {
+                        text: "Kobo 沒有連線。";
+                        color: Theme.secondary;
+                        font-size: Theme.font-body;
                     }
-                    if row.kind == 1: CheckBox {
-                        width: 180px;
-                        text: "開";
-                        checked: row.on;
-                        toggled => { AppState.settings[index].on = self.checked; }
-                    }
-                    if row.kind == 2: ComboBox {
-                        width: 180px;
-                        model: row.choices;
-                        current-index: row.choice;
-                        selected => { AppState.settings[index].choice = self.current-index; }
-                    }
-                    ActionButton {
-                        text: "預設…";
-                        kind: ButtonStyle.ghost;
-                        enabled: !row.is-default;
-                        y: (parent.height - self.height) / 2;
-                        clicked => { AppState.setting-reset(row.key); }
-                    }
-                }
-                if AppState.settings.length == 0: Text {
-                    text: "Kobo 沒有連線。";
-                    color: Theme.secondary;
-                    font-size: Theme.font-body;
                 }
             }
         }
-    }
-    HorizontalLayout {
-        alignment: end;
-        spacing: 10px;
-        ActionButton {
-            text: "還原";
-            enabled: AppState.connected;
-            clicked => { AppState.settings-revert(); }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 10px;
+            ActionButton {
+                text: "還原";
+                enabled: AppState.connected;
+                clicked => { AppState.settings-revert(); }
+            }
+            ActionButton {
+                text: "儲存…";
+                kind: ButtonStyle.primary;
+                enabled: AppState.connected;
+                clicked => { AppState.settings-save(); }
+            }
         }
-        ActionButton {
-            text: "儲存…";
-            kind: ButtonStyle.primary;
-            enabled: AppState.connected;
-            clicked => { AppState.settings-save(); }
-        }
+        TabButtonsSection { }
     }
 }

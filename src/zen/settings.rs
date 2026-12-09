@@ -59,6 +59,9 @@ pub const TAB_CHOICES: [(&str, &str); 6] = [
     ("jumps", "跳轉"),
 ];
 
+/// Zen 沒設定時的分頁列
+pub const DEFAULT_TABS: [&str; 5] = ["contents", "display", "light", "rotate", "jumps"];
+
 pub const KEYS: [Key; 16] = [
     Key {
         name: "font-size", label: "EPUB 字級（像素）", kind: Kind::Float { min: 16.0, max: 160.0 }, default: "44"
@@ -224,6 +227,20 @@ impl Settings {
             Err(error) => return Err(Problem::Fatal(format!("讀不到 {}：{error}", path.display()))),
         };
         Ok(Self { table, seen })
+    }
+
+    /// 閱讀時分頁列的按鈕（鍵名，由左到右）：跟 Zen 一樣略過不認得的，一個都沒有時是預設
+    pub fn tabs(&self) -> Vec<String> {
+        let mut keys: Vec<String> = Vec::new();
+        for item in self.get("tabs").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
+            if TAB_CHOICES.iter().any(|(name, _)| *name == item) && !keys.iter().any(|key| key == item) {
+                keys.push(item.to_owned());
+            }
+        }
+        if keys.is_empty() {
+            return DEFAULT_TABS.iter().map(|key| (*key).to_owned()).collect();
+        }
+        keys
     }
 
     /// 目前的值；沒寫的是 None（Zen 用預設值）

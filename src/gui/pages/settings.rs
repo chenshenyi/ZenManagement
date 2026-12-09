@@ -8,15 +8,13 @@ use slint::Model as _;
 use super::{model, strings};
 use crate::actions::settings::change;
 use crate::gui::shell::Gui;
-use crate::gui::ui::{DialogKind, SettingRow};
+use crate::gui::ui::{DialogKind, SettingRow, TabRow};
 use crate::zen::layout::Layout;
-use crate::zen::settings::{KEYS, Key, Kind, Settings};
+use crate::zen::settings::{KEYS, Key, Kind, Settings, TAB_CHOICES};
 
 const TEXT: i32 = 0;
 const SWITCH: i32 = 1;
 const CHOICE: i32 = 2;
-/// 文字輸入，但比較寬（清單）
-const LIST: i32 = 3;
 
 fn row(settings: &Settings, key: &Key) -> SettingRow {
     let value = settings.get(key.name);
@@ -25,8 +23,7 @@ fn row(settings: &Settings, key: &Key) -> SettingRow {
     let (kind, choices) = match key.kind {
         Kind::Bool => (SWITCH, Vec::new()),
         Kind::Choice(choices) => (CHOICE, choices.to_vec()),
-        Kind::List { .. } => (LIST, Vec::new()),
-        Kind::Float { .. } | Kind::Integer { .. } | Kind::Text => (TEXT, Vec::new()),
+        Kind::Float { .. } | Kind::Integer { .. } | Kind::Text | Kind::List { .. } => (TEXT, Vec::new()),
     };
     SettingRow {
         key: key.name.into(),
@@ -45,8 +42,56 @@ fn row(settings: &Settings, key: &Key) -> SettingRow {
     }
 }
 
+/// 一般的設定列；清單型的（分頁列的按鈕）另外一個區塊
 fn rows(settings: Option<&Settings>) -> Vec<SettingRow> {
-    settings.map_or_else(Vec::new, |settings| KEYS.iter().map(|key| row(settings, key)).collect())
+    settings.map_or_else(Vec::new, |settings| {
+        KEYS.iter().filter(|key| !matches!(key.kind, Kind::List { .. })).map(|key| row(settings, key)).collect()
+    })
+}
+
+/// 分頁列的按鈕：目前顯示的依序在前（勾著），其他的接在後面
+fn tab_rows(settings: Option<&Settings>) -> Vec<TabRow> {
+    let Some(settings) = settings else { return Vec::new() };
+    let current = settings.tabs();
+    let row = |(key, label): &(&str, &str), on| TabRow { key: (*key).into(), label: (*label).into(), on };
+    let shown = current.iter().filter_map(|key| TAB_CHOICES.iter().find(|(name, _)| name == key));
+    let hidden = TAB_CHOICES.iter().filter(|(name, _)| !current.iter().any(|key| key == name));
+    shown.map(|choice| row(choice, true)).chain(hidden.map(|choice| row(choice, false))).collect()
+}
+
+/// ↑↓：跟上一個或下一個對調
+pub fn move_tab(gui: &Rc<Gui>, index: i32, delta: i32) {
+    let globals = gui.globals();
+    let mut tabs: Vec<TabRow> = globals.get_tab_buttons().iter().collect();
+    let (Ok(from), Some(to)) =
+        (usize::try_from(index), index.checked_add(delta).and_then(|to| usize::try_from(to).ok()))
+    else {
+        return;
+    };
+    if from < tabs.len() && to < tabs.len() {
+        tabs.swap(from, to);
+        globals.set_tab_buttons(model(tabs));
+    }
+}
+
+/// 儲存分頁列：勾著的依畫面上的順序
+pub fn save_tabs(gui: &Rc<Gui>) {
+    let state = gui.state.borrow();
+    let before = state.settings.as_ref().map_or_default(Settings::tabs);
+    let volume = state.volume.clone();
+    drop(state);
+    let after: Vec<String> =
+        gui.globals().get_tab_buttons().iter().filter(|tab| tab.on).map(|tab| tab.key.to_string()).collect();
+    if after.is_empty() {
+        gui.show(DialogKind::Result, "閱讀時下方的按鈕", &["至少要勾一個。".to_owned()]);
+        return;
+    }
+    if after == before {
+        gui.show(DialogKind::Result, "閱讀時下方的按鈕", &["沒有修改。".to_owned()]);
+        return;
+    }
+    let changes = vec![("tabs".to_owned(), Some(after.join(",")))];
+    gui.propose("閱讀時下方的按鈕", "儲存", false, Arc::new(move |apply| change(&volume, &changes, apply)));
 }
 
 /// 從讀到的設定重畫（讀取、還原時）
@@ -54,6 +99,7 @@ pub fn load(gui: &Rc<Gui>) {
     let state = gui.state.borrow();
     let globals = gui.globals();
     globals.set_settings(model(rows(state.settings.as_ref())));
+    globals.set_tab_buttons(model(tab_rows(state.settings.as_ref())));
     let file = state.settings.as_ref().map(|_| Layout::of(&state.volume).settings().display().to_string());
     globals.set_settings_file(file.map_or_default(|file| format!("設定檔：{file}")).into());
 }

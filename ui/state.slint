@@ -26,7 +26,7 @@ export struct ValueRow {
     hint: string,
 }
 
-// Zen 的一個設定；kind：0 文字、1 開關、2 選項、3 清單（比較寬的文字）
+// Zen 的一個設定；kind：0 文字、1 開關、2 選項
 export struct SettingRow {
     key: string,
     label: string,
@@ -37,6 +37,13 @@ export struct SettingRow {
     choice: int,
     default-text: string,
     is-default: bool,
+}
+
+// 閱讀時下方的一個按鈕：鍵、名稱、要不要顯示（清單的順序就是由左到右的順序）
+export struct TabRow {
+    key: string,
+    label: string,
+    on: bool,
 }
 
 // 一張螢幕保護圖：Kobo 上的檔名、大小與縮圖
@@ -91,6 +98,7 @@ export global AppState {
     // 設定
     in-out property <[SettingRow]> settings;
     in property <string> settings-file;
+    in-out property <[TabRow]> tab-buttons;
 
     // Kobo 與 Zen
     in property <string> zen-installed;
@@ -142,6 +150,9 @@ export global AppState {
     callback settings-save();
     callback settings-revert();
     callback setting-reset(string);
+    callback tab-move(int, int);
+    callback tabs-save();
+    callback tabs-reset();
 
     callback install-zen();
     callback migrate();

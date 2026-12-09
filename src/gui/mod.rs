@@ -69,6 +69,9 @@ fn connect_others(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_settings_save, |gui| settings::save(&gui));
     on!(gui, globals, on_settings_revert, |gui| settings::load(&gui));
     on!(gui, globals, on_setting_reset, |gui, key: SharedString| settings::reset(&gui, &key));
+    on!(gui, globals, on_tab_move, |gui, index: i32, delta: i32| settings::move_tab(&gui, index, delta));
+    on!(gui, globals, on_tabs_save, |gui| settings::save_tabs(&gui));
+    on!(gui, globals, on_tabs_reset, |gui| settings::reset(&gui, "tabs"));
     on!(gui, globals, on_install_zen, |gui| kobo::install(&gui));
     on!(gui, globals, on_migrate, |gui| kobo::migrate(&gui));
     on!(gui, globals, on_clean, |gui| kobo::clean(&gui));

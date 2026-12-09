@@ -175,6 +175,7 @@
 | `full-refresh-every` | 0～100 | 8 |
 | `rotation` | 0～3 | 0 |
 | `sleep-after` | 0～1440（分鐘，0 不自動休眠） | 10 |
+| `light-off-after` | 0～1440（分鐘，沒操作多久先關前光，0 不關；有操作就開回來，需要 Zen 0.1.6） | 0 |
 | `light.on` | true／false | true |
 | `light.brightness` | 0～100 | 30 |
 | `light.warmth` | 0～10 | 3 |

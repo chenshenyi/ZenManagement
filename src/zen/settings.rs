@@ -64,7 +64,7 @@ pub const TAB_CHOICES: [(&str, &str); 7] = [
 pub const DEFAULT_TABS: [&str; 6] = ["contents", "bookmarks", "display", "light", "rotate", "jumps"];
 
 /// 書庫的篩選（`[filter]`，欄位對應多個值）只在 Zen 上設定，這裡不列，原樣保留
-pub const KEYS: [Key; 15] = [
+pub const KEYS: [Key; 16] = [
     Key {
         name: "font-size", label: "EPUB 字級（像素）", kind: Kind::Float { min: 16.0, max: 160.0 }, default: "44"
     },
@@ -101,6 +101,12 @@ pub const KEYS: [Key; 15] = [
         label: "多久沒操作自動休眠（分鐘，0 不自動休眠）",
         kind: Kind::Integer { min: 0, max: 1440 },
         default: "10",
+    },
+    Key {
+        name: "light-off-after",
+        label: "多久沒操作先關前光（分鐘，0 不關；有操作就開回來）",
+        kind: Kind::Integer { min: 0, max: 1440 },
+        default: "0",
     },
     Key {
         name: "tabs",

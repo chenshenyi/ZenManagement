@@ -67,9 +67,11 @@ const SLEEP_AFTER: [(&str, &str); 7] = [
     ("30", "30 分鐘"),
     ("60", "1 小時"),
 ];
+const LIGHT_OFF_AFTER: [(&str, &str); 6] =
+    [("0", "不關"), ("1", "1 分鐘"), ("2", "2 分鐘"), ("3", "3 分鐘"), ("5", "5 分鐘"), ("10", "10 分鐘")];
 
 /// 設定頁依這個順序列出（分頁列的按鈕另外一區）
-pub const LOOKS: [Look; 14] = [
+pub const LOOKS: [Look; 15] = [
     Look {
         key: "font-size", section: 0, label: "字級", help: "內文的字有多大", control: Control::Select(&FONT_SIZES)
     },
@@ -135,6 +137,13 @@ pub const LOOKS: [Look; 14] = [
         label: "自動休眠",
         help: "多久沒操作就休眠",
         control: Control::Select(&SLEEP_AFTER),
+    },
+    Look {
+        key: "light-off-after",
+        section: 5,
+        label: "先關前光",
+        help: "多久沒操作先關前光，一碰就開回來；比自動休眠長就不會關",
+        control: Control::Select(&LIGHT_OFF_AFTER),
     },
 ];
 

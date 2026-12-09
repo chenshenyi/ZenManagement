@@ -1,6 +1,7 @@
 // Kobo：安裝或更新 Zen、從原廠書庫搬移、清理 macOS 的殘留、檔案位置；最下面是 Slint 的標示（授權條件，不可移除）
 
-import { AboutSlint, CheckBox, ScrollView } from "std-widgets.slint";
+import { AboutSlint, ScrollView } from "std-widgets.slint";
+import { CheckBox } from "../controls.slint";
 import { Theme } from "../theme.slint";
 import { ActionButton, ButtonStyle, Caption, Card, SectionTitle } from "../widgets.slint";
 import { AppState } from "../state.slint";
@@ -17,6 +18,26 @@ component Section inherits Card {
     }
 }
 
+// 一列「名稱　值」：名稱灰字、固定寬度，值可以換行
+component InfoRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 12px;
+    Text {
+        width: 100px;
+        text: root.label;
+        color: Theme.secondary;
+        font-size: Theme.font-body;
+    }
+    Text {
+        text: root.value;
+        color: Theme.text;
+        font-size: Theme.font-body;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
 export component KoboPage inherits ScrollView {
     VerticalLayout {
         padding: Theme.page-padding;
@@ -25,14 +46,16 @@ export component KoboPage inherits ScrollView {
         Section {
             title: "Zen";
             message: "安裝或更新 Kobo 上的 Zen（只支援 Kobo Sage）：下載 GitHub 上最新的版本，下載不到時用這個 app 帶的。Zen 從 NickelMenu 啟動，沒裝時一起裝。裝好後退出、拔掉 USB（要裝 NickelMenu 時 Kobo 會先安裝並重新開機），點主畫面底下的「Zen」。";
-            Text {
-                text: "Kobo 上：\{AppState.zen-installed}　　這個 app 帶的：\{AppState.zen-bundled}\nNickelMenu：\{AppState.nickel-menu}";
-                color: Theme.text;
-                font-size: Theme.font-body;
-                wrap: word-wrap;
+            VerticalLayout {
+                spacing: 4px;
+                InfoRow { label: "Kobo 上"; value: AppState.zen-installed; }
+                InfoRow { label: "這個 app 帶的"; value: AppState.zen-bundled; }
+                InfoRow { label: "NickelMenu"; value: AppState.nickel-menu; }
             }
             HorizontalLayout {
                 alignment: start;
+                spacing: 10px;
+                padding-top: 4px;
                 ActionButton {
                     text: "安裝或更新 Zen…";
                     kind: ButtonStyle.primary;
@@ -78,22 +101,7 @@ export component KoboPage inherits ScrollView {
         Section {
             title: "檔案位置";
             message: "寫入前原本的檔案先備份到電腦上；移除的書移到「移除的檔案」。";
-            for row in AppState.locations: HorizontalLayout {
-                spacing: 12px;
-                Text {
-                    width: 100px;
-                    text: row.label;
-                    color: Theme.secondary;
-                    font-size: Theme.font-body;
-                }
-                Text {
-                    text: row.value;
-                    color: Theme.text;
-                    font-size: Theme.font-body;
-                    wrap: word-wrap;
-                    horizontal-stretch: 1;
-                }
-            }
+            for row in AppState.locations: InfoRow { label: row.label; value: row.value; }
             HorizontalLayout {
                 alignment: start;
                 ActionButton {

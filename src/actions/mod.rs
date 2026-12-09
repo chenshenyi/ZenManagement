@@ -87,19 +87,26 @@ pub fn install_zen(volume: &Path, zen: &ZenDist, apply: bool) -> Outcome<Report>
     Ok(Report::done(lines))
 }
 
-/// 重新放 `NickelMenu` 的安裝檔（韌體更新後 Zen 的按鈕不見時用）；不管 Kobo 上看起來有沒有裝
+/// 重新放 `NickelMenu` 的安裝檔（韌體更新後 Zen 的按鈕不見時用）；不管 Kobo 上看起來有沒有裝，
+/// 只有安裝檔已經放好時不需要動作
 pub fn install_nickel_menu(volume: &Path, apply: bool) -> Outcome<Report> {
-    let mut lines = vec![
-        format!("Kobo 上的 NickelMenu：{}", nickelmenu::describe(nickelmenu::state(volume))),
-        nickelmenu::plan_line(),
-    ];
-    if !apply {
-        return Ok(Report { lines, pending: true });
+    let Report { mut lines, pending } = nickel_menu_preview(nickelmenu::state(volume));
+    if !pending || !apply {
+        return Ok(Report { lines, pending });
     }
     nickelmenu::apply(volume)?;
     lines.push(format!("已放好 NickelMenu {} 的安裝檔。", nickelmenu::VERSION));
     lines.push(START_HINT.to_owned());
     Ok(Report::done(lines))
+}
+
+/// `install-nickelmenu` 的預覽：安裝檔已經放好時（等退出 USB）再放一次也什麼都不做，所以不提示執行
+fn nickel_menu_preview(menu: MenuState) -> Report {
+    let status = format!("Kobo 上的 NickelMenu：{}", nickelmenu::describe(menu));
+    if menu == MenuState::Waiting {
+        return Report::done(vec![status, "不需要動作。".to_owned()]);
+    }
+    Report::preview(vec![status, nickelmenu::plan_line()])
 }
 
 const START_HINT: &str =
@@ -157,4 +164,22 @@ fn finish(mut lines: Vec<String>, done: &str, backup: Option<&Path>, what: &str)
     lines.extend(backup.map(|backup| format!("已備份{what} → {}", display(backup))));
     lines.push(EJECT_NOTICE.to_owned());
     Report::done(lines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nickel_menu_preview_has_nothing_to_do_once_the_update_is_in_place() {
+        let waiting = nickel_menu_preview(MenuState::Waiting);
+        assert!(!waiting.pending);
+        assert!(waiting.lines.iter().any(|line| line.contains("不需要動作")), "{:?}", waiting.lines);
+        // 看起來裝了也照樣放（韌體更新會把 NickelMenu 從系統分割區拿掉）
+        for menu in [MenuState::Installed, MenuState::Missing] {
+            let preview = nickel_menu_preview(menu);
+            assert!(preview.pending, "{menu:?}");
+            assert_eq!(preview.lines.get(1), Some(&nickelmenu::plan_line()));
+        }
+    }
 }

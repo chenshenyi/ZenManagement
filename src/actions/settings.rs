@@ -20,8 +20,20 @@ pub fn open(volume: &Path) -> Outcome<(Layout, Settings)> {
 pub fn change(volume: &Path, changes: &[(String, Option<String>)], apply: bool) -> Outcome<Report> {
     let (layout, mut settings) = open(volume)?;
     let mut lines = Vec::new();
+    let unknown = settings.unknown();
     for (name, raw) in changes {
-        let key = key(name.trim()).map_err(Problem::Usage)?;
+        let name = name.trim();
+        let key = match (key(name), raw) {
+            (Ok(key), _) => key,
+            // 不認得的鍵只能移除（`settings` 另外列出的那些），不能設定
+            (Err(problem), None) => {
+                let (_, value) = unknown.iter().find(|(unknown, _)| unknown == name).ok_or(Problem::Usage(problem))?;
+                settings.reset(name);
+                lines.push(format!("{name} {value} → （移除，不認得的鍵）"));
+                continue;
+            }
+            (Err(problem), Some(_)) => return Err(Problem::Usage(problem)),
+        };
         let before =
             settings.get(key.name).map_or_else(|| format!("（預設 {}）", key.default_shown()), |value| key.show(value));
         match raw {
@@ -45,4 +57,28 @@ pub fn change(volume: &Path, changes: &[(String, Option<String>)], apply: bool) 
     }
     let backup = settings.store(&layout, &Local::from_environment()?)?;
     Ok(finish(lines, "Zen 的設定已更新（下次啟動 Zen 時生效）。", backup.as_deref(), "設定"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn unknown_keys_can_only_be_removed() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::create_dir_all(directory.path().join(".kobo")).unwrap();
+        let layout = Layout::of(directory.path());
+        fs::create_dir_all(&layout.config).unwrap();
+        fs::write(layout.settings(), "future-key = 1\n\n[filter]\nauthor = [\"x\"]\n").unwrap();
+        let remove = |name: &str| change(directory.path(), &[(name.to_owned(), None)], false);
+        let preview = remove("filter.author").unwrap();
+        assert_eq!(preview.lines, vec!["filter.author [\"x\"] → （移除，不認得的鍵）".to_owned()]);
+        assert!(remove("future-key").unwrap().pending);
+        let missing = remove("nothing").unwrap_err();
+        assert!(matches!(missing, Problem::Usage(ref reason) if reason.contains("nothing")), "{missing:?}");
+        let set = change(directory.path(), &[("future-key".to_owned(), Some("2".to_owned()))], false);
+        assert!(matches!(set, Err(Problem::Usage(_))), "不認得的鍵不能設定：{set:?}");
+    }
 }

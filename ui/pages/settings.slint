@@ -1,4 +1,4 @@
-// Zen 的設定：分區塊（閱讀排版、螢幕、前光…）列出，改完按「儲存…」一次寫入；「預設」把單一設定拿掉（Zen 用預設值）
+// Zen 的設定：分區塊（閱讀排版、螢幕、前光…）列出，改完按「儲存…」一次寫入；「預設」把單一設定拿掉（Zen 用預設值）；最下面列出不認得的鍵
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
@@ -95,6 +95,58 @@ component SettingLine inherits Rectangle {
     }
 }
 
+// 設定檔裡不認得的鍵：唯讀列出鍵與原始值，「移除…」同 `settings reset <鍵>`
+component UnknownSettingsSection inherits VerticalLayout {
+    spacing: 10px;
+    padding-top: 8px;
+    SectionTitle { text: "不認得的鍵"; }
+    Caption { text: "Zen 較新版本或手動加的設定，這個 app 不認得；寫回時原樣保留。"; }
+    Card {
+        VerticalLayout {
+            padding-top: 2px;
+            padding-bottom: 2px;
+            for entry[index] in AppState.unknown-settings: Rectangle {
+                if index > 0: Rectangle {
+                    x: 16px;
+                    y: 0;
+                    width: parent.width - 16px;
+                    height: 1px;
+                    background: Theme.border;
+                }
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 12px;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text {
+                            text: entry.label;
+                            color: Theme.text;
+                            font-size: Theme.font-body;
+                            font-weight: 500;
+                        }
+                        Caption {
+                            text: entry.value;
+                        }
+                    }
+                    ActionButton {
+                        text: "移除…";
+                        min-width: 52px;
+                        kind: ButtonStyle.ghost;
+                        enabled: AppState.connected;
+                        y: (parent.height - self.height) / 2;
+                        clicked => { AppState.setting-remove(entry.label); }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export component SettingsPage inherits ScrollView {
     VerticalLayout {
         padding: Theme.page-padding;
@@ -167,5 +219,6 @@ export component SettingsPage inherits ScrollView {
         }
         Rectangle { height: 8px; }
         TabButtonsSection { }
+        if AppState.unknown-settings.length > 0: UnknownSettingsSection { }
     }
 }

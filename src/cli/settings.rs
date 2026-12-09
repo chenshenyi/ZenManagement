@@ -8,7 +8,7 @@ use super::library::Apply;
 use super::{Volume, print_lines, print_report};
 use crate::actions::settings::{change, open};
 use crate::problem::{Outcome, Problem};
-use crate::zen::settings::{KEYS, key};
+use crate::zen::settings::KEYS;
 
 #[derive(Debug, Args)]
 pub struct SettingsArgs {
@@ -69,17 +69,7 @@ fn list(volume: &Path) -> Outcome {
             format!("{} = {value}　{}", key.name, key.label)
         })
         .collect();
-    let unknown: Vec<String> = settings
-        .table
-        .iter()
-        .flat_map(|(name, value)| {
-            value.as_table().map_or_else(
-                || vec![name.clone()],
-                |inner| inner.keys().map(|child| format!("{name}.{child}")).collect(),
-            )
-        })
-        .filter(|name| key(name).is_err())
-        .collect();
+    let unknown: Vec<String> = settings.unknown().into_iter().map(|(name, _)| name).collect();
     if !unknown.is_empty() {
         lines.push(format!("不認得的鍵（原樣保留）：{}", unknown.join("、")));
     }

@@ -11,7 +11,7 @@ use slint::Model as _;
 use super::{model, strings};
 use crate::actions::settings::change;
 use crate::gui::shell::Gui;
-use crate::gui::ui::{DialogKind, SettingRow, SettingSection, TabRow};
+use crate::gui::ui::{DialogKind, InfoRow, SettingRow, SettingSection, TabRow};
 use crate::zen::catalog::Catalog;
 use crate::zen::layout::Layout;
 use crate::zen::settings::{Key, Kind, Settings, TAB_CHOICES, key as find_key};
@@ -191,6 +191,10 @@ pub fn load(gui: &Rc<Gui>) {
     globals.set_settings(model(rows(state.settings.as_ref(), catalog)));
     globals.set_setting_sections(model(sections()));
     globals.set_tab_buttons(model(tab_rows(state.settings.as_ref())));
+    let unknown = state.settings.as_ref().map_or_default(Settings::unknown);
+    globals.set_unknown_settings(model(
+        unknown.into_iter().map(|(key, value)| InfoRow { label: key.into(), value: value.into() }).collect(),
+    ));
     let file = state.settings.as_ref().map(|_| Layout::of(&state.volume).settings().display().to_string());
     globals.set_settings_file(file.map_or_default(|file| format!("設定檔：{file}")).into());
 }
@@ -239,4 +243,11 @@ pub fn reset(gui: &Rc<Gui>, key: &str) {
     let volume = gui.volume();
     let changes = vec![(key.to_owned(), None)];
     gui.propose("設定回到預設", "回到預設", false, Arc::new(move |apply| change(&volume, &changes, apply)));
+}
+
+/// 移除不認得的鍵（同 `settings reset <鍵>`）
+pub fn remove(gui: &Rc<Gui>, key: &str) {
+    let volume = gui.volume();
+    let changes = vec![(key.to_owned(), None)];
+    gui.propose("移除不認得的鍵", "移除", true, Arc::new(move |apply| change(&volume, &changes, apply)));
 }

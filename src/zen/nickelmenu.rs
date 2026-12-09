@@ -37,7 +37,8 @@ pub fn state(volume: &Path) -> State {
     }
 }
 
-fn hex(path: &Path) -> Option<String> {
+/// 檔案的 SHA-256（小寫十六進位）；讀不到時是 `None`
+pub(super) fn hex(path: &Path) -> Option<String> {
     let bytes = digest(path).ok()?;
     let mut text = String::with_capacity(bytes.len() * 2);
     for byte in bytes {

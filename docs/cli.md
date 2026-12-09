@@ -207,7 +207,7 @@
 Kobo 的 `.kobo/KoboRoot.tgz`（暫存檔 rename、寫後比對，失敗時刪掉，不留不完整的安裝檔）。退出 USB 後 Kobo 自己解開、裝進系統分割區並重新開機。
 不管 Kobo 上看起來有沒有裝都放（韌體更新後 Zen 的按鈕不見時用）。
 
-- `.kobo/KoboRoot.tgz` 已經是同一個檔：什麼都不做；是別的檔（其他還沒裝的更新）：不覆蓋，exit 3。
+- `.kobo/KoboRoot.tgz` 已經是同一個檔（等退出 USB 安裝）：預覽寫「不需要動作」、不提示 `--apply`，加了也什麼都不做；是別的檔（其他還沒裝的更新）：不覆蓋，exit 3。
 - 下載不到、內容不符：exit 1，Kobo 上不留檔。
 - 換 NickelMenu 版本時連 `SHA256` 一起換（`shasum -a 256 KoboRoot.tgz`）。
 

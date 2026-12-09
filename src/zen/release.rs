@@ -1,5 +1,6 @@
 //! 下載最新的 Zen 發佈檔：Zen repo 的 GitHub release 附的 `zen-dist.tar.gz`（Zen 的 `mise run release` 產生，檔名固定，
-//! 所以 `releases/latest/download/` 的網址一直指向最新版）。用系統的 `curl` 下載、`tar` 解開到暫存目錄；
+//! 所以 `releases/latest/download/` 的網址一直指向最新版）。用系統的 `curl` 下載，跟發佈附的 `zen-dist.tar.gz.sha256`
+//! （shasum 格式）比對 SHA-256，相符才用 `tar` 解開到暫存目錄；
 //! 解開後的內容跟 Zen repo 的 `target/zen-dist` 一樣，交給 `install::plan` 檢查與比對。
 
 use std::env;
@@ -41,12 +42,33 @@ pub fn download_latest() -> Outcome<Downloaded> {
 
 fn download(url: &str) -> Outcome<Downloaded> {
     let folder = tempfile::tempdir().map_err(|error| Problem::Fatal(format!("建不了暫存目錄：{error}")))?;
+    let checksum = folder.path().join("zen-dist.tar.gz.sha256");
     let archive = folder.path().join("zen-dist.tar.gz");
+    let expected = fetch(&format!("{url}.sha256"), &checksum, MISMATCH)
+        .and_then(|()| fs::read_to_string(&checksum).map_err(|error| Problem::Fatal(format!("{MISMATCH}：{error}"))))
+        .and_then(|text| parse_checksum(&text).ok_or_else(|| Problem::Fatal(format!("{MISMATCH}：格式不對。"))))?;
     fetch(url, &archive, &format!("下載不到最新的 Zen（{url}）"))?;
+    if !has_sha256(&archive, &expected) {
+        return Err(Problem::Fatal(format!("{MISMATCH}。")));
+    }
     let dist = folder.path().join("zen-dist");
     fs::create_dir_all(&dist).map_err(|error| Problem::Fatal(format!("建不了 {}：{error}", dist.display())))?;
     run(Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&dist), "解不開下載的 Zen 發佈檔")?;
     Ok(Downloaded { _folder: folder, dist })
+}
+
+/// 雜湊缺、格式不對或不符時的訊息
+const MISMATCH: &str = "下載的 Zen 跟發佈附的 SHA-256 不符（或缺），沒有安裝";
+
+/// shasum 格式（「<64 位十六進位>  檔名」）的第一個欄位；不是 64 位十六進位時是 `None`
+fn parse_checksum(text: &str) -> Option<String> {
+    let first = text.split_whitespace().next()?;
+    (first.len() == 64 && first.bytes().all(|byte| byte.is_ascii_hexdigit())).then(|| first.to_ascii_lowercase())
+}
+
+/// `path` 的 SHA-256 是不是 `expected`（小寫十六進位）
+fn has_sha256(path: &Path, expected: &str) -> bool {
+    super::nickelmenu::hex(path).is_some_and(|found| found == expected)
 }
 
 /// 用系統的 `curl` 把 `url` 下載到 `output`
@@ -115,19 +137,27 @@ pub fn prepare(source: Source) -> Outcome<ZenDist> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn downloads_and_unpacks_an_archive() {
-        let source = tempfile::tempdir().unwrap();
-        let built = source.path().join("built");
+    /// 合成的發佈檔與它的 `.sha256`（跟 Zen 的 `packaging/release.sh` 同格式）；回傳 `file://` 網址
+    fn release(source: &Path) -> (PathBuf, String) {
+        let built = source.join("built");
         fs::create_dir_all(built.join("zen")).unwrap();
         fs::create_dir_all(built.join("nm")).unwrap();
         fs::write(built.join("zen/VERSION"), "9.9.9 abc1234\n").unwrap();
         fs::write(built.join("nm/zen"), "menu_item\n").unwrap();
-        let archive = source.path().join("zen-dist.tar.gz");
+        let archive = source.join("zen-dist.tar.gz");
         let packed = Command::new("tar").arg("-czf").arg(&archive).arg("-C").arg(&built).args(["zen", "nm"]).status();
         assert!(packed.unwrap().success());
+        let sha256 = super::super::nickelmenu::hex(&archive).unwrap();
+        fs::write(source.join("zen-dist.tar.gz.sha256"), format!("{sha256}  zen-dist.tar.gz\n")).unwrap();
+        (archive.clone(), format!("file://{}", archive.display()))
+    }
 
-        let downloaded = download(&format!("file://{}", archive.display())).unwrap();
+    #[test]
+    fn downloads_and_unpacks_an_archive() {
+        let source = tempfile::tempdir().unwrap();
+        let (_archive, url) = release(source.path());
+
+        let downloaded = download(&url).unwrap();
         assert_eq!(fs::read_to_string(downloaded.dist.join("zen/VERSION")).unwrap(), "9.9.9 abc1234\n");
         assert_eq!(describe(&downloaded.dist), "最新的 release（9.9.9 abc1234）");
         let folder = downloaded.dist.clone();
@@ -139,6 +169,48 @@ mod tests {
     fn missing_release_is_an_error() {
         let missing = tempfile::tempdir().unwrap().path().join("none.tar.gz");
         let error = download(&format!("file://{}", missing.display())).unwrap_err();
+        assert!(error.message().starts_with("下載的 Zen 跟發佈附的 SHA-256 不符"), "{}", error.message());
+    }
+
+    #[test]
+    fn missing_archive_with_checksum_is_an_error() {
+        let source = tempfile::tempdir().unwrap();
+        let (archive, url) = release(source.path());
+        fs::remove_file(archive).unwrap();
+        let error = download(&url).unwrap_err();
         assert!(error.message().starts_with("下載不到最新的 Zen"), "{}", error.message());
+    }
+
+    #[test]
+    fn refuses_a_mismatched_archive() {
+        let source = tempfile::tempdir().unwrap();
+        let (_archive, url) = release(source.path());
+        fs::write(source.path().join("zen-dist.tar.gz.sha256"), format!("{}  zen-dist.tar.gz\n", "0".repeat(64)))
+            .unwrap();
+        let error = download(&url).unwrap_err();
+        assert!(matches!(error, Problem::Fatal(_)));
+        assert_eq!(error.message(), format!("{MISMATCH}。"));
+    }
+
+    #[test]
+    fn refuses_a_missing_or_malformed_checksum() {
+        let source = tempfile::tempdir().unwrap();
+        let (_archive, url) = release(source.path());
+        let checksum = source.path().join("zen-dist.tar.gz.sha256");
+        fs::write(&checksum, "not-a-hash  zen-dist.tar.gz\n").unwrap();
+        let malformed = download(&url).unwrap_err();
+        assert!(malformed.message().contains("格式不對"), "{}", malformed.message());
+        fs::remove_file(&checksum).unwrap();
+        let missing = download(&url).unwrap_err();
+        assert!(missing.message().starts_with(MISMATCH), "{}", missing.message());
+    }
+
+    #[test]
+    fn parses_shasum_lines() {
+        let upper = "AB".repeat(32);
+        assert_eq!(parse_checksum(&format!("{upper}  zen-dist.tar.gz\n")), Some("ab".repeat(32)));
+        assert_eq!(parse_checksum(&format!("{}  zen-dist.tar.gz", "0".repeat(63))), None);
+        assert_eq!(parse_checksum(&format!("{}  zen-dist.tar.gz", "g".repeat(64))), None);
+        assert_eq!(parse_checksum(""), None);
     }
 }

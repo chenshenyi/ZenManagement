@@ -17,7 +17,7 @@
 - **螢幕保護**（`screensaver`）：加入 PNG、JPEG 當 Zen 的休眠畫面（轉成灰階、Sage 螢幕大小的 PNG），移除的移到電腦的 `~/zen-removed/`。
 - **Zen 的設定**（`settings`）：字級、行高、段距、留白、筆粗、重刷頻率、方向、自動休眠與先關前光的時間、閱讀時下方的按鈕（例如把旋轉換成翻轉）、前光、書庫排序（篩選在 Zen 上勾選）。
 - **安裝 Zen**（`install-zen`）：安裝或更新 Kobo 上的 Zen（只支援 Kobo Sage）；Kobo 上沒有 NickelMenu 時一起裝（下載官方 release 的安裝檔，退出 USB 後 Kobo 自己安裝並重新開機）。韌體更新後「Zen」按鈕不見時用「重新安裝 NickelMenu」（`install-nickelmenu`）。
-  一律下載 [Zen 最新的 release](https://github.com/chenshenyi/Zen/releases/latest)，要連得上網路。
+  一律下載 [Zen 最新的 release](https://github.com/chenshenyi/Zen/releases/latest)，跟發佈附的 SHA-256 相符才安裝；要連得上網路。
 - **清理**（`clean`）：刪掉 macOS 在 Kobo 上留下的 `._*`、`.DS_Store`、Finder 垃圾桶與 Spotlight 索引，並停止索引。
 - **退出**（`eject`）：安全退出 Kobo。
 

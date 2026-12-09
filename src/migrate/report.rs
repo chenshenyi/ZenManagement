@@ -21,6 +21,9 @@ pub fn preview_lines(plan: &Plan, delete_shelves: bool) -> Vec<String> {
     if !plan.new_fields.is_empty() && plan.has_books() {
         lines.push(format!("新增欄位：{}", plan.new_fields.join("、")));
     }
+    if plan.has_books() {
+        lines.extend(plan.catalog.upgrade_note());
+    }
     let shelves = delete_shelves && !plan.shelves.is_empty();
     if shelves {
         lines.push(format!("Kobo 的書櫃標記刪除（書本身不動）：{}", plan.shelves.join("、")));

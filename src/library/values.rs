@@ -16,8 +16,8 @@ pub enum Mode {
 fn parse(kind: FieldType, raw: &str) -> Result<Value, String> {
     let text = raw.trim();
     match kind {
-        FieldType::Text if text.is_empty() => Err("值不能空白".to_owned()),
-        FieldType::Text => Ok(Value::Text(text.to_owned())),
+        FieldType::Text | FieldType::Tag if text.is_empty() => Err("值不能空白".to_owned()),
+        FieldType::Text | FieldType::Tag => Ok(Value::Text(text.to_owned())),
         FieldType::Number => text
             .parse::<f64>()
             .ok()
@@ -71,7 +71,7 @@ pub fn change(
         }
         Mode::Remove => after.retain(|value| !given.contains(value)),
     }
-    if !definition.multiple && after.len() > 1 {
+    if !definition.multiple() && after.len() > 1 {
         let reason = if before.is_empty() {
             format!("「{field}」是單一值的欄位，只能有一個值")
         } else {
@@ -99,16 +99,10 @@ mod tests {
     use crate::zen::catalog::{Entry, Field, Show};
 
     fn catalog() -> Catalog {
-        let field = |name: &str, kind, multiple| Field {
-            name: name.to_owned(),
-            kind,
-            multiple,
-            show: Show::None,
-            filter: true,
-        };
+        let field = |name: &str, kind| Field { name: name.to_owned(), kind, show: Show::None, filter: true };
         Catalog {
             version: 1,
-            fields: vec![field("書櫃", FieldType::Text, true), field("集數", FieldType::Number, false)],
+            fields: vec![field("書櫃", FieldType::Tag), field("集數", FieldType::Number)],
             books: vec![Entry { id: "1".to_owned(), file: "a.pdf".to_owned(), added: 0, values: BTreeMap::new() }],
         }
     }

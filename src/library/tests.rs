@@ -5,7 +5,7 @@ use std::fs;
 use super::removing::remove;
 use super::values::{Mode, set};
 use super::*;
-use crate::zen::catalog::{Field, FieldType};
+use crate::zen::catalog::{Field, FieldType, MIN_ZEN, install_zen};
 
 fn volume() -> (tempfile::TempDir, PathBuf) {
     let root = tempfile::tempdir().unwrap();
@@ -16,6 +16,7 @@ fn volume() -> (tempfile::TempDir, PathBuf) {
     fs::write(layout.books.join("小說/第2冊.epub"), "二").unwrap();
     fs::write(layout.books.join("小說/第10冊.epub"), "十").unwrap();
     fs::write(layout.books.join("講義.pdf"), "講義").unwrap();
+    install_zen(&volume, MIN_ZEN);
     (root, volume)
 }
 
@@ -31,8 +32,7 @@ fn lists_finds_edits_and_removes() {
     assert!(!book.cataloged);
 
     let mut catalog = session.catalog.clone();
-    let field =
-        Field { name: "書名".to_owned(), kind: FieldType::Text, multiple: false, show: Show::Title, filter: true };
+    let field = Field { name: "書名".to_owned(), kind: FieldType::Text, show: Show::Title, filter: true };
     fields::add(&mut catalog, field).unwrap();
     let index = Session::entry_index(&mut catalog, &book);
     set(&mut catalog, index, "書名", Mode::Replace, &["期中講義".to_owned()]).unwrap();

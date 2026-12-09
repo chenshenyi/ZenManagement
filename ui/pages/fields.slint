@@ -1,4 +1,4 @@
-// 自訂欄位：型別、可不可以多個值、怎麼顯示、能不能篩選、順序（拖左邊的把手）；改名、刪除、新增。每個改動都先確認再寫。
+// 自訂欄位：型別（文字／數字／標籤）、怎麼顯示、能不能篩選、順序（拖左邊的把手）；改名、刪除、新增。每個改動都先確認再寫。
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
@@ -7,7 +7,7 @@ import { ActionButton, ButtonStyle, Caption, Card, Field, SectionTitle, TextFiel
 import { AppState, FieldRow } from "../state.slint";
 
 export global FieldChoices {
-    out property <[string]> kinds: ["文字", "數字"];
+    out property <[string]> kinds: ["文字", "數字", "標籤"];
     out property <[string]> shows: ["當書名", "小字", "不顯示"];
 }
 
@@ -56,13 +56,6 @@ component FieldItem inherits Rectangle {
             model: FieldChoices.kinds;
             current-index: root.field.kind;
             selected => { AppState.field-kind(root.field.name, self.current-index); }
-        }
-        CheckBox {
-            text: "可多個";
-            width: 84px;
-            horizontal-stretch: 0;
-            checked: root.field.multiple;
-            toggled => { AppState.field-multiple(root.field.name, self.checked); }
         }
         CheckBox {
             text: "可篩選";
@@ -150,14 +143,6 @@ export component FieldsPage inherits VerticalLayout {
             VerticalLayout {
                 alignment: end;
                 horizontal-stretch: 0;
-                new-multiple := CheckBox {
-                    text: "可多個";
-                    height: 32px;
-                }
-            }
-            VerticalLayout {
-                alignment: end;
-                horizontal-stretch: 0;
                 new-filter := CheckBox {
                     text: "可篩選";
                     height: 32px;
@@ -179,7 +164,7 @@ export component FieldsPage inherits VerticalLayout {
                     kind: ButtonStyle.primary;
                     enabled: AppState.connected && new-name.text != "";
                     clicked => {
-                        AppState.field-add(new-name.text, new-kind.current-index, new-multiple.checked, new-show.current-index, new-filter.checked);
+                        AppState.field-add(new-name.text, new-kind.current-index, new-show.current-index, new-filter.checked);
                     }
                 }
             }

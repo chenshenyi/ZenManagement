@@ -25,7 +25,7 @@
   用 `Books/` 的（舊版匯入時轉成 kepub 或 PDF 最佳化過的，Zen 的進度與筆跡跟著它），另一份的書名、作者、系列、書櫃補進來，
   另一份列在「略過」。作者是 `YSTYLE`（舊版用 kaf-cli 轉檔、沒帶 `-author` 時的預設值）的不算作者。
 - 書的識別碼（Zen 的規則：大小＋開頭 64 KiB 的 FNV-1a）已在書目裡的略過；已在 Zen 書檔資料夾、書目沒有的只加進書目，不再複製。
-- 欄位：`書名`（單一、當書名）、`作者`（可多個、小字；Kobo 的作者是一個字串，不拆）、`書櫃`（可多個、不顯示）；
+- 欄位：`書名`（單一、當書名）、`作者`（標籤、小字；Kobo 的作者是一個字串，不拆）、`書櫃`（標籤、不顯示）；
   有任何一本有系列時另加 `系列`（單一、小字）與 `集數`（數字）。書目已有同名欄位但型別或單複數不合時拒絕（exit 3）。
   書名是空的時用檔名。書櫃只算沒標記刪除的。
 - `--apply`：檢查空間（要複製的大小＋16MB）→ 逐本複製（暫存檔 rename、比對雜湊）→ 寫書目（`zen::storage::write`）→
@@ -44,13 +44,20 @@
 
 ### fields
 
-- `fields`：依順序列出欄位（型別、單一或可多個、怎麼顯示，不列在篩選裡的加「不篩選」）與幾本書有值。
-- `fields add <名稱> [--number] [--multiple] [--show title|detail|none] [--no-filter]`：預設文字、單一值、`none`、可以篩選；
+欄位型別：`text`（單一文字）、`number`（單一數字）、`tag`（標籤，可多個文字值）。「能不能篩選」是另外的設定，三種都可以開關。
+
+- `fields`：依順序列出欄位（型別、怎麼顯示，不列在篩選裡的加「不篩選」）與幾本書有值。
+- `fields add <名稱> [--type text|number|tag] [--show title|detail|none] [--no-filter]`：預設文字、`none`、可以篩選；
   `--no-filter` 給書名、ISBN 這種每本都不同的欄位，Zen 與書庫頁的篩選都不列（書目的 `"filter": false`）；名稱不能空白、不能重複（`rename` 的新名稱也是）。
 - `fields rename <舊> <新>`：每本書的值跟著換名稱。
 - `fields delete <名稱>`：每本書在這個欄位的值一起刪。
-- `fields change <名稱> [--type text|number] [--multiple|--single] [--show …] [--filter|--no-filter] [--position N]`：
-  文字改數字時每個值都要是數字；改成單一值時每本書最多一個值；`--position` 從 1 開始。
+- `fields change <名稱> [--type text|number|tag] [--show …] [--filter|--no-filter] [--position N]`：
+  文字改標籤保留值；標籤改文字或數字時每本書最多一個值（否則拒絕並列出書）；改數字時每個值都要是數字；
+  數字改文字或標籤照顯示的寫法轉成文字；`--position` 從 1 開始。
+
+書目（`library.json`）讀第 1 版與第 2 版、一律寫第 2 版：第 1 版的 `multiple: true`（文字或數字）讀成標籤，數字值轉成文字；
+預覽會寫「書目會從第 1 版轉成第 2 版的格式。」。寫書目（`fields`、`set`、`set-batch`、`import`、`migrate`、`remove`、修復與重新產生）前
+檢查 Kobo 上 Zen 的版本（`.adds/zen/VERSION`）：比 0.1.8 舊或讀不到時拒絕（exit 3），請先用 `install` 更新 Zen。
 
 ### books
 
@@ -60,7 +67,7 @@
 ### set
 
 `set <書> <欄位> [值…] [--add|--remove]`：沒帶旗標是取代（不給值就是清空），`--add` 加上（已有的不重複）、`--remove` 拿掉；
-這兩個旗標至少要給一個值（否則 exit 2）。文字值不能空白、數字欄位只收數字、單一值的欄位最多一個值；跟原本一樣時 exit 3。
+這兩個旗標至少要給一個值（否則 exit 2）。文字值不能空白、數字欄位只收數字、文字與數字欄位最多一個值（標籤可多個）；跟原本一樣時 exit 3。
 書目還沒有這本時新增一筆（加入時間是現在）。
 
 ### set-batch

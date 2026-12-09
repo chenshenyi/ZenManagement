@@ -15,7 +15,8 @@ use slint::{ModelRc, SharedString, VecModel};
 
 use super::shell::Gui;
 use super::ui::ValueRow;
-use crate::zen::catalog::{Field, FieldType, Value};
+use crate::library::fields::type_label;
+use crate::zen::catalog::{Field, Value};
 
 /// 可多個的欄位，值之間用這些字分隔
 const SEPARATORS: [char; 5] = ['、', ',', '，', ';', '；'];
@@ -57,12 +58,10 @@ pub fn join_values(values: &[Value]) -> String {
     values.iter().map(ToString::to_string).collect::<Vec<_>>().join("、")
 }
 
-fn hint(field: &Field) -> String {
-    let kind = match field.kind {
-        FieldType::Text => "文字",
-        FieldType::Number => "數字",
-    };
-    if field.multiple { format!("{kind}，可多個（用「、」分隔）") } else { kind.to_owned() }
+/// 輸入框的提示：「數字」「標籤，可多個（用「、」分隔）」
+pub fn hint_of(field: &Field) -> String {
+    let kind = type_label(field.kind);
+    if field.multiple() { format!("{kind}，可多個（用「、」分隔）") } else { kind.to_owned() }
 }
 
 /// 每個欄位一列，填上目前的值
@@ -74,8 +73,8 @@ pub fn value_rows(fields: &[Field], values: &BTreeMap<String, Vec<Value>>) -> Ve
             ValueRow {
                 field: field.name.as_str().into(),
                 text: current.clone(),
-                hint: hint(field).into(),
-                multiple: field.multiple,
+                hint: hint_of(field).into(),
+                multiple: field.multiple(),
                 mode: 0,
                 current,
             }

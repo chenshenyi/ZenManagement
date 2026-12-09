@@ -138,7 +138,7 @@ export component FilterButton inherits ActionButton {
                             for option in group.options: CheckBox {
                             text: "\{option.text}（\{option.count}）";
                             checked: option.on;
-                                toggled => { AppState.filter-toggled(group.field, option.text); }
+                                toggled => { AppState.filter-toggled(group.field, option.value); }
                             }
                         }
                     }

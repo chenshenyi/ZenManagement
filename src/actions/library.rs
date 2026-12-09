@@ -144,10 +144,11 @@ fn change(session: &Session, catalog: &mut Catalog, edit: &Edit) -> Outcome<Vec<
 pub fn edit(volume: &Path, edit: &Edit, apply: bool) -> Outcome<Report> {
     let session = Session::open(volume)?;
     let mut catalog = session.catalog.clone();
-    let lines = change(&session, &mut catalog, edit).map_err(|problem| {
+    let mut lines = change(&session, &mut catalog, edit).map_err(|problem| {
         let message = format!("{}；沒有變更。", problem.message());
         if matches!(problem, Problem::Usage(_)) { Problem::Usage(message) } else { Problem::Refused(message) }
     })?;
+    lines.extend(session.catalog.upgrade_note());
     if !apply {
         return Ok(Report::preview(lines));
     }
@@ -181,6 +182,7 @@ pub fn repair_pdfs(volume: &Path, queries: &[String], apply: bool) -> Outcome<Re
         "原檔備份到電腦的 {}；閱讀進度、書籤照舊，筆跡換算到修復後的位置。",
         display(&backup_dir(&local))
     ));
+    lines.extend(session.catalog.upgrade_note());
     if !apply {
         return Ok(Report::preview(lines));
     }
@@ -251,6 +253,7 @@ pub fn rebuild_novels(volume: &Path, queries: &[String], apply: bool) -> Outcome
         "照現在的規則重新切章節；原檔備份到電腦的 {}，閱讀進度、書籤換算到新書的同一段。",
         display(&backup_dir(&local))
     ));
+    lines.extend(session.catalog.upgrade_note());
     if !apply {
         return Ok(Report::preview(lines));
     }
@@ -274,6 +277,7 @@ pub fn remove_books(volume: &Path, queries: &[String], apply: bool) -> Outcome<R
     let local = Local::from_environment()?;
     let directory = removed_books_dir(&local);
     let mut lines = removal_lines(&books, &directory);
+    lines.extend(session.catalog.upgrade_note());
     if !apply {
         return Ok(Report::preview(lines));
     }
@@ -311,15 +315,9 @@ mod tests {
 
     fn catalog(session: &Session) -> Catalog {
         let mut catalog = session.catalog.clone();
-        let field = |name: &str, kind, multiple| Field {
-            name: name.to_owned(),
-            kind,
-            multiple,
-            show: Show::None,
-            filter: true,
-        };
-        fields::add(&mut catalog, field("書櫃", FieldType::Text, true)).unwrap();
-        fields::add(&mut catalog, field("集數", FieldType::Number, false)).unwrap();
+        let field = |name: &str, kind| Field { name: name.to_owned(), kind, show: Show::None, filter: true };
+        fields::add(&mut catalog, field("書櫃", FieldType::Tag)).unwrap();
+        fields::add(&mut catalog, field("集數", FieldType::Number)).unwrap();
         catalog
     }
 

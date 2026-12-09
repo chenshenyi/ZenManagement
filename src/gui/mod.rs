@@ -63,15 +63,12 @@ fn connect_library(gui: &Rc<Gui>, globals: &AppState<'_>) {
 }
 
 fn connect_fields(gui: &Rc<Gui>, globals: &AppState<'_>) {
-    on!(gui, globals, on_field_add, |gui, name: SharedString, kind: i32, multiple: bool, show: i32, filter: bool| {
-        fields::add(&gui, &name, kind, multiple, show, filter);
+    on!(gui, globals, on_field_add, |gui, name: SharedString, kind: i32, show: i32, filter: bool| {
+        fields::add(&gui, &name, kind, show, filter);
     });
     on!(gui, globals, on_field_rename, |gui, from: SharedString, to: SharedString| fields::rename(&gui, &from, &to));
     on!(gui, globals, on_field_delete, |gui, name: SharedString| fields::delete(&gui, &name));
     on!(gui, globals, on_field_kind, |gui, name: SharedString, kind: i32| fields::set_kind(&gui, &name, kind));
-    on!(gui, globals, on_field_multiple, |gui, name: SharedString, multiple: bool| {
-        fields::set_multiple(&gui, &name, multiple);
-    });
     on!(gui, globals, on_field_filter, |gui, name: SharedString, filter: bool| fields::set_filter(&gui, &name, filter));
     on!(gui, globals, on_field_show, |gui, name: SharedString, show: i32| fields::set_show(&gui, &name, show));
     on!(gui, globals, on_field_reorder, |gui, name: SharedString, to: i32| fields::reorder(&gui, &name, to));

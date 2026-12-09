@@ -5,12 +5,12 @@ use std::sync::Arc;
 
 use slint::Model as _;
 
-use super::{join_values, model, split_values};
+use super::{hint_of, join_values, model, split_values};
 use crate::actions::library::{BatchChange, Edit, edit};
 use crate::gui::shell::{Gui, State};
 use crate::gui::ui::{BatchRow, DialogKind};
 use crate::library::values::Mode;
-use crate::zen::catalog::{Field, FieldType, Value};
+use crate::zen::catalog::{Field, Value};
 
 /// 每列的 mode（跟 `ui/batch.slint` 一致）
 const KEEP: i32 = 0;
@@ -43,8 +43,7 @@ fn current(state: &State, field: &Field) -> String {
 }
 
 fn hint(field: &Field) -> String {
-    let kind = if field.kind == FieldType::Number { "數字" } else { "文字" };
-    if field.multiple { format!("{kind}，可多個（用「、」分隔）") } else { kind.to_owned() }
+    hint_of(field)
 }
 
 /// 更新每個欄位「目前的值」；`keep` 時保留已經選的改法與輸入的值（勾選別的書時不清掉）
@@ -58,7 +57,7 @@ pub fn load(gui: &Rc<Gui>, keep: bool) {
             let kept = keep.then(|| previous.iter().find(|row| row.field.as_str() == field.name)).flatten();
             BatchRow {
                 field: field.name.as_str().into(),
-                multiple: field.multiple,
+                multiple: field.multiple(),
                 mode: kept.as_ref().map_or(KEEP, |row| row.mode),
                 text: kept.map_or_default(|row| row.text),
                 hint: hint(field).into(),

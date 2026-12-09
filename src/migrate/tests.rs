@@ -7,7 +7,7 @@ use rusqlite::Connection;
 
 use super::*;
 use crate::device::sqlite::{query_rows, read_copy, text_at};
-use crate::zen::catalog::{Entry, Value};
+use crate::zen::catalog::{Entry, MIN_ZEN, Value, install_zen};
 
 const SCHEMA: &str = include_str!("../../tests/kobo-fixture/schema.sql");
 const DATA: &str = include_str!("../../tests/kobo-fixture/data.sql");
@@ -26,6 +26,7 @@ const FILES: [&str; 10] = [
 ];
 
 fn kobo(volume: &Path) {
+    install_zen(volume, MIN_ZEN);
     let database = volume.join(".kobo/KoboReader.sqlite");
     fs::create_dir_all(database.parent().unwrap()).unwrap();
     let connection = Connection::open(&database).unwrap();

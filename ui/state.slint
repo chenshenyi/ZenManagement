@@ -10,19 +10,20 @@ export struct BookRow {
     selected: bool,
 }
 
-// 自訂欄位；kind：0 文字、1 數字；show：0 當書名、1 小字、2 不顯示
+// 自訂欄位；kind：0 文字、1 數字、2 標籤；show：0 當書名、1 小字、2 不顯示
 export struct FieldRow {
     name: string,
     kind: int,
-    multiple: bool,
     show: int,
     filter: bool,
     count: int,
 }
 
 // 書庫篩選：一個欄位出現過的值（幾本、有沒有勾）
+// text 是給人看的（未設定是「（未設定）」），value 是篩選條件裡的值（未設定是空字串）
 export struct FilterOption {
     text: string,
+    value: string,
     count: int,
     on: bool,
 }
@@ -222,11 +223,10 @@ export global AppState {
     callback batch-save();
     callback batch-revert();
 
-    callback field-add(string, int, bool, int, bool);
+    callback field-add(string, int, int, bool);
     callback field-rename(string, string);
     callback field-delete(string);
     callback field-kind(string, int);
-    callback field-multiple(string, bool);
     callback field-filter(string, bool);
     callback field-show(string, int);
     // 把欄位移到第幾個（從 0 算，拿掉原本那個之後的位置）

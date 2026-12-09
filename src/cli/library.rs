@@ -15,8 +15,12 @@ use crate::zen::catalog::{Field, FieldType, Show};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum TypeChoice {
+    /// 單一文字
     Text,
+    /// 單一數字（排序照大小）
     Number,
+    /// 標籤：可多個文字值（例如書櫃、作者）
+    Tag,
 }
 
 impl From<TypeChoice> for FieldType {
@@ -24,6 +28,7 @@ impl From<TypeChoice> for FieldType {
         match choice {
             TypeChoice::Text => Self::Text,
             TypeChoice::Number => Self::Number,
+            TypeChoice::Tag => Self::Tag,
         }
     }
 }
@@ -68,12 +73,8 @@ enum FieldAction {
     /// 新增欄位
     Add {
         name: String,
-        /// 數字欄位（排序照大小）
-        #[arg(long)]
-        number: bool,
-        /// 可以有好幾個值（例如書櫃、作者）
-        #[arg(long)]
-        multiple: bool,
+        #[arg(long = "type", value_enum, default_value = "text")]
+        kind: TypeChoice,
         /// Zen 書庫怎麼顯示
         #[arg(long, value_enum, default_value = "none")]
         show: ShowChoice,
@@ -96,15 +97,11 @@ enum FieldAction {
         #[command(flatten)]
         apply: Apply,
     },
-    /// 改型別、單複數、顯示方式、能不能篩選或順序（值轉不過去時整個不改）
+    /// 改型別、顯示方式、能不能篩選或順序（值轉不過去時整個不改）
     Change {
         name: String,
         #[arg(long = "type", value_enum)]
         kind: Option<TypeChoice>,
-        #[arg(long, conflicts_with = "single")]
-        multiple: bool,
-        #[arg(long)]
-        single: bool,
         #[arg(long, value_enum)]
         show: Option<ShowChoice>,
         /// 可以篩選
@@ -207,10 +204,8 @@ pub fn fields(args: &FieldsArgs) -> Outcome {
     let volume = args.volume.volume.as_path();
     match &args.action {
         None => list_fields(volume),
-        Some(FieldAction::Add { name, number, multiple, show, no_filter, apply }) => {
-            let kind = if *number { FieldType::Number } else { FieldType::Text };
-            let field =
-                Field { name: name.clone(), kind, multiple: *multiple, show: (*show).into(), filter: !no_filter };
+        Some(FieldAction::Add { name, kind, show, no_filter, apply }) => {
+            let field = Field { name: name.clone(), kind: (*kind).into(), show: (*show).into(), filter: !no_filter };
             print_report(edit(volume, &Edit::AddField(field), apply.apply))
         }
         Some(FieldAction::Rename { from, to, apply }) => {
@@ -219,16 +214,9 @@ pub fn fields(args: &FieldsArgs) -> Outcome {
         Some(FieldAction::Delete { name, apply }) => {
             print_report(edit(volume, &Edit::DeleteField(name.clone()), apply.apply))
         }
-        Some(FieldAction::Change { name, kind, multiple, single, show, filter, no_filter, position, apply }) => {
-            let multiple = if *multiple { Some(true) } else { single.then_some(false) };
+        Some(FieldAction::Change { name, kind, show, filter, no_filter, position, apply }) => {
             let filter = if *filter { Some(true) } else { no_filter.then_some(false) };
-            let change = Change {
-                kind: kind.map(Into::into),
-                multiple,
-                show: show.map(Into::into),
-                filter,
-                position: *position,
-            };
+            let change = Change { kind: kind.map(Into::into), show: show.map(Into::into), filter, position: *position };
             print_report(edit(volume, &Edit::ChangeField { name: name.clone(), change }, apply.apply))
         }
     }

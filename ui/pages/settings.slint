@@ -36,8 +36,8 @@ export component SettingsPage inherits VerticalLayout {
                             wrap: no-wrap;
                         }
                     }
-                    if row.kind == 0: TextField {
-                        width: 180px;
+                    if row.kind == 0 || row.kind == 3: TextField {
+                        width: row.kind == 3 ? 360px : 180px;
                         y: (parent.height - self.height) / 2;
                         text: row.text;
                         placeholder: "預設 \{row.default-text}";

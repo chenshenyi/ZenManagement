@@ -10,19 +10,22 @@ use crate::actions::settings::change;
 use crate::gui::shell::Gui;
 use crate::gui::ui::{DialogKind, SettingRow};
 use crate::zen::layout::Layout;
-use crate::zen::settings::{KEYS, Key, Kind, Settings, shown};
+use crate::zen::settings::{KEYS, Key, Kind, Settings};
 
 const TEXT: i32 = 0;
 const SWITCH: i32 = 1;
 const CHOICE: i32 = 2;
+/// 文字輸入，但比較寬（清單）
+const LIST: i32 = 3;
 
 fn row(settings: &Settings, key: &Key) -> SettingRow {
     let value = settings.get(key.name);
-    let text = value.map_or_default(shown);
+    let text = value.map_or_default(|value| key.show(value));
     let current = if text.is_empty() { key.default } else { text.as_str() };
     let (kind, choices) = match key.kind {
         Kind::Bool => (SWITCH, Vec::new()),
         Kind::Choice(choices) => (CHOICE, choices.to_vec()),
+        Kind::List { .. } => (LIST, Vec::new()),
         Kind::Float { .. } | Kind::Integer { .. } | Kind::Text => (TEXT, Vec::new()),
     };
     SettingRow {

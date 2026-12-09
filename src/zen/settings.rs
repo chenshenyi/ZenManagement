@@ -18,11 +18,22 @@ const NAMING: BackupNaming = BackupNaming { prefix: "settings-", suffix: ".toml"
 /// 值的型別與範圍
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
-    Float { min: f64, max: f64 },
-    Integer { min: i64, max: i64 },
+    Float {
+        min: f64,
+        max: f64,
+    },
+    Integer {
+        min: i64,
+        max: i64,
+    },
     Bool,
     Choice(&'static [&'static str]),
     Text,
+    /// 依序挑幾個（鍵, 顯示的名稱），存成陣列；輸入、顯示都用名稱（鍵也認得）
+    List {
+        choices: &'static [(&'static str, &'static str)],
+        max: usize,
+    },
 }
 
 /// 一個認得的鍵
@@ -38,7 +49,17 @@ pub struct Key {
 
 pub const SORT_CHOICES: [&str; 4] = ["recent", "added", "file", "field"];
 
-pub const KEYS: [Key; 15] = [
+/// 閱讀時分頁列的按鈕（跟 Zen 的 `data::settings::TABS` 一致）
+pub const TAB_CHOICES: [(&str, &str); 6] = [
+    ("contents", "目錄"),
+    ("display", "顯示調整"),
+    ("light", "燈光調整"),
+    ("rotate", "旋轉"),
+    ("flip", "翻轉"),
+    ("jumps", "跳轉"),
+];
+
+pub const KEYS: [Key; 16] = [
     Key {
         name: "font-size", label: "EPUB 字級（像素）", kind: Kind::Float { min: 16.0, max: 160.0 }, default: "44"
     },
@@ -66,6 +87,12 @@ pub const KEYS: [Key; 15] = [
         label: "多久沒操作自動休眠（分鐘，0 不自動休眠）",
         kind: Kind::Integer { min: 0, max: 1440 },
         default: "10",
+    },
+    Key {
+        name: "tabs",
+        label: "閱讀時下方的按鈕（依序，最多 6 個：目錄、顯示調整、燈光調整、旋轉、翻轉、跳轉）",
+        kind: Kind::List { choices: &TAB_CHOICES, max: 6 },
+        default: "目錄、顯示調整、燈光調整、旋轉、跳轉",
     },
     Key { name: "light.on", label: "前光開著", kind: Kind::Bool, default: "true" },
     Key {
@@ -126,10 +153,46 @@ pub fn parse(key: &Key, raw: &str) -> Result<Value, String> {
         Kind::Choice(choices) if choices.contains(&text) => Ok(Value::String(text.to_owned())),
         Kind::Choice(choices) => Err(format!("{} 只能是 {}：{raw}", key.name, choices.join("、"))),
         Kind::Text => Ok(Value::String(text.to_owned())),
+        Kind::List { choices, max } => parse_list(key, text, choices, max),
     }
 }
 
+/// 「目錄、翻轉」或「contents, flip」：逗號、頓號、空白分隔；不認得、重複或太多時拒絕
+fn parse_list(key: &Key, text: &str, choices: &[(&str, &str)], max: usize) -> Result<Value, String> {
+    let mut picked: Vec<&str> = Vec::new();
+    for word in text.split([',', '，', '、', ' ', '　']).map(str::trim).filter(|word| !word.is_empty()) {
+        let Some((name, _)) = choices.iter().find(|(name, label)| *name == word || *label == word) else {
+            let names: Vec<&str> = choices.iter().map(|(_, label)| *label).collect();
+            return Err(format!("{} 不認得「{word}」，可選：{}", key.name, names.join("、")));
+        };
+        if picked.contains(name) {
+            return Err(format!("{} 的「{word}」重複了", key.name));
+        }
+        picked.push(name);
+    }
+    if picked.is_empty() {
+        return Err(format!("{} 至少要一個；要回到預設請用 reset", key.name));
+    }
+    if picked.len() > max {
+        return Err(format!("{} 最多 {max} 個：{text}", key.name));
+    }
+    Ok(Value::Array(picked.into_iter().map(|name| Value::String(name.to_owned())).collect()))
+}
+
 impl Key {
+    /// 顯示用：清單換回名稱、以頓號連接，其他同 [`shown`]
+    pub fn show(&self, value: &Value) -> String {
+        match (self.kind, value.as_array()) {
+            (Kind::List { choices, .. }, Some(items)) => items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(|item| choices.iter().find(|(name, _)| *name == item).map_or(item, |(_, label)| *label))
+                .collect::<Vec<_>>()
+                .join("、"),
+            _ => shown(value),
+        }
+    }
+
     /// 預設值的說法（空字串寫「空白」）
     pub const fn default_shown(&self) -> &'static str {
         if self.default.is_empty() { "空白" } else { self.default }
@@ -233,6 +296,13 @@ mod tests {
         assert_eq!(parse(find("light.on"), "off"), Ok(Value::Boolean(false)));
         assert!(parse(find("sort.by"), "title").is_err());
         assert!(key("unknown").is_err());
+        let tabs = find("tabs");
+        let flipped = parse(tabs, "目錄、翻轉, jumps").unwrap();
+        assert_eq!(flipped.as_array().map(Vec::len), Some(3));
+        assert_eq!(tabs.show(&flipped), "目錄、翻轉、跳轉", "存鍵、顯示名稱");
+        assert!(parse(tabs, "目錄、目錄").is_err(), "重複");
+        assert!(parse(tabs, "放大").is_err(), "不認得");
+        assert!(parse(tabs, "、").is_err(), "空的");
     }
 
     #[test]

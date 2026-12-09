@@ -6,7 +6,7 @@ use super::{Report, finish, require_kobo};
 use crate::paths::Local;
 use crate::problem::{Outcome, Problem};
 use crate::zen::layout::Layout;
-use crate::zen::settings::{Settings, key, parse, shown};
+use crate::zen::settings::{Settings, key, parse};
 
 /// 讀 Kobo 上的 Zen 設定
 pub fn open(volume: &Path) -> Outcome<(Layout, Settings)> {
@@ -22,11 +22,12 @@ pub fn change(volume: &Path, changes: &[(String, Option<String>)], apply: bool) 
     let mut lines = Vec::new();
     for (name, raw) in changes {
         let key = key(name.trim()).map_err(Problem::Usage)?;
-        let before = settings.get(key.name).map_or_else(|| format!("（預設 {}）", key.default_shown()), shown);
+        let before =
+            settings.get(key.name).map_or_else(|| format!("（預設 {}）", key.default_shown()), |value| key.show(value));
         match raw {
             Some(raw) => {
                 let value = parse(key, raw).map_err(Problem::Usage)?;
-                lines.push(format!("{} {before} → {}", key.name, shown(&value)));
+                lines.push(format!("{} {before} → {}", key.name, key.show(&value)));
                 settings.set(key.name, value);
             }
             None => {

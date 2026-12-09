@@ -8,7 +8,7 @@ use super::library::Apply;
 use super::{Volume, print_lines, print_report};
 use crate::actions::settings::{change, open};
 use crate::problem::{Outcome, Problem};
-use crate::zen::settings::{KEYS, key, shown};
+use crate::zen::settings::{KEYS, key};
 
 #[derive(Debug, Args)]
 pub struct SettingsArgs {
@@ -63,7 +63,9 @@ fn list(volume: &Path) -> Outcome {
     let mut lines: Vec<String> = KEYS
         .iter()
         .map(|key| {
-            let value = settings.get(key.name).map_or_else(|| format!("{}（預設）", key.default_shown()), shown);
+            let value = settings
+                .get(key.name)
+                .map_or_else(|| format!("{}（預設）", key.default_shown()), |value| key.show(value));
             format!("{} = {value}　{}", key.name, key.label)
         })
         .collect();

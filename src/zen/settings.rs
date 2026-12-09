@@ -66,7 +66,7 @@ pub const DEFAULT_TABS: [&str; 6] = ["contents", "bookmarks", "display", "light"
 /// 書庫的篩選（`[filter]`，欄位對應多個值）是 Zen 正式的設定，只在 Zen 上勾選：這裡不列、不改，也不算不認得，原樣保留
 pub const FILTER_TABLE: &str = "filter";
 
-pub const KEYS: [Key; 16] = [
+pub const KEYS: [Key; 17] = [
     Key {
         name: "font-size", label: "EPUB 字級（像素）", kind: Kind::Float { min: 16.0, max: 160.0 }, default: "44"
     },
@@ -82,6 +82,7 @@ pub const KEYS: [Key; 16] = [
         kind: Kind::Float { min: 0.0, max: 3.0 },
         default: "0",
     },
+    Key { name: "vertical", label: "EPUB 直排（由上往下、由右往左）", kind: Kind::Bool, default: "false" },
     Key { name: "margin", label: "留白（像素）", kind: Kind::Integer { min: 0, max: 400 }, default: "80" },
     Key {
         name: "pen-width", label: "手寫筆粗細（像素）", kind: Kind::Float { min: 0.5, max: 30.0 }, default: "4"

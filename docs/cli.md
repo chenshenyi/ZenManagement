@@ -71,12 +71,25 @@
 `remove <書>…`：書檔先複製到電腦的 `~/zen-removed/<日期>/books/<路徑>`（同名加「 (2)」）並比對，書目拿掉，最後刪 Kobo 上的檔與空了的資料夾。
 閱讀進度與筆跡（以識別碼命名）留在 Kobo 上，同一本書再加回來時還在。複製失敗時什麼都不動；書目寫不進去時 Kobo 上的書不動。
 
+### repair-pdf
+
+`repair-pdf <書>…`：修復掃描的 PDF（歪斜、模糊的樂譜或講義），只收 PDF（有一本不是就整批拒絕）。每頁畫成長邊 2880 像素，
+依暗像素的投影找出歪斜角度（±5° 內，小於 0.05° 不轉）並拉正，裁白邊（四周留 2%），縮到 Sage 螢幕大小，
+最暗的 1% 對到黑、紙色（亮度第 90 百分位）對到白，再銳利化；輸出格式同「PDF 最佳化」（頁面對應記拉正前、大約的範圍）。
+預覽只列出書，`--apply` 才算（每頁用所有 CPU 核心）。
+
+內容換了，識別碼也換了：原檔先複製到 `<資料>/zen-management/backups/books/<日期>/<路徑>` 並比對；新識別碼的
+`progress/`（頁數不變，原樣複製）與 `ink/`（每筆的點依該頁的轉動與裁切換算、粗細依裁切換算）先寫好，已有的不覆蓋，
+舊識別碼的留著（從備份放回原檔時還在）；書檔以暫存檔換上並比對，書目裡這本的識別碼換成新的（欄位與值不動）。
+換檔或寫書目失敗時，已換掉的書檔從備份換回。
+
 ## import：匯入書
 
-`import <檔案>… [--value 欄位=值]… [--encoding auto|utf-8-sig|gb18030|big5] [--keep-simplified] [--optimize-pdf] [--apply]`
+`import <檔案>… [--value 欄位=值]… [--encoding auto|utf-8-sig|gb18030|big5] [--keep-simplified] [--optimize-pdf] [--repair-pdf] [--apply]`
 
 - 收 EPUB、PDF、TXT；其他副檔名拒絕。書一律放在 Zen 的 `books/` 最上層（不分資料夾），同名時加「 (2)」。
 - EPUB 原樣複製。PDF 加 `--optimize-pdf` 時裁白邊、每頁畫成 Sage 螢幕大小的 4 位元灰階圖（已最佳化過的不再做）；格式見下面的「PDF 最佳化」。
+  `--repair-pdf` 另外每頁拉正、拉開對比、銳利化（同 `repair-pdf`；已最佳化過的也照樣做）。
 - TXT 不論原始編碼先轉成不帶 BOM 的 UTF-8（`--encoding auto` 依常用字判斷），預設用 OpenCC（s2twp）簡轉繁（內文、檔名與書名一起轉，
   `--keep-simplified` 不轉），再轉成 Zen 的文字 EPUB（Zen 的 `docs/epub.md`，`zen:profile` = `text 1`、`zen:splitter` = `1`）：
   每行收合（跟 Zen 一樣：空白合成一個、中文字之間的拿掉、段首段尾的全形空白去掉），空行去掉、每行一段；

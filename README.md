@@ -7,9 +7,10 @@
 - **從 Kobo 搬移**（`migrate`）：Kobo 原廠書庫裡側載的 EPUB、PDF 複製到 Zen 的書庫，書名、作者、系列與書櫃寫成 Zen 的自訂欄位，
   然後把 Kobo 的書櫃標記刪除（`--keep-shelves` 不動書櫃）。原本的書檔不動；可以重跑，已搬過的書會略過。
 - **書庫**：自訂欄位（`fields`：新增、改名、刪除、改型別或單複數、顯示方式與順序）、
-  列出書（`books`）、改書的值（`set`；勾選多本一次改：`set-batch`）、移除書（`remove`，書檔移到電腦的 `~/zen-removed/`）。
+  列出書（`books`）、改書的值（`set`；勾選多本一次改：`set-batch`）、移除書（`remove`，書檔移到電腦的 `~/zen-removed/`）、
+  修復掃描的 PDF（`repair-pdf`：拉正歪斜、裁白邊、拉開對比、銳利化；原檔備份到電腦，進度與筆跡跟著搬）。
   沒有內建的書名、作者欄位，全部由你定義；Zen 依這些欄位顯示、排序、篩選。
-- **匯入書**（`import`）：EPUB、PDF（可選最佳化成 Sage 螢幕大小的灰階圖）、TXT（自動判斷編碼、簡轉繁、轉成 EPUB）直接放進 Zen 的書庫，
+- **匯入書**（`import`）：EPUB、PDF（可選最佳化成 Sage 螢幕大小的灰階圖，或修復掃描）、TXT（自動判斷編碼、簡轉繁、轉成 EPUB）直接放進 Zen 的書庫，
   可同時指定欄位值；不用退出重新連線。
 - **螢幕保護**（`screensaver`）：加入 PNG、JPEG 當 Zen 的休眠畫面（轉成灰階、Sage 螢幕大小的 PNG），移除的移到電腦的 `~/zen-removed/`。
 - **Zen 的設定**（`settings`）：字級、行高、段距、留白、筆粗、重刷頻率、方向、自動休眠的時間、閱讀時下方的按鈕（例如把旋轉換成翻轉）、前光、書庫排序（篩選在 Zen 上勾選）；檢查範圍後才寫，不認得的鍵保留。
@@ -50,6 +51,7 @@ mise run zen -- eject
 - Zen 只讀 EPUB 與 PDF；其他格式（CBZ、TXT…）搬移時略過，TXT 用 `import` 轉成 EPUB。
 - 匯入 TXT 時簡轉繁要裝 OpenCC（`mise install` 會裝）；TXT 轉成 Zen 的文字 EPUB 不用其他工具。
 - 書城買的書（有 DRM）不搬。
+- PDF 最佳化或修復掃描後每頁是圖，不能選字、搜尋；修復只拉正 ±5° 以內的歪斜，也不能把太糊的掃描變回清楚的原稿。
 - Kobo 的書櫃標記刪除後，Kobo 連上網路時會把刪除同步到 Kobo 帳號。
 - NickelMenu 是第三方的 Kobo 外掛（裝進 Kobo 的系統分割區），Kobo 改版後可能要等 NickelMenu 更新才能用；這個 app 裝的是固定版本（目前 v0.6.0）。
 

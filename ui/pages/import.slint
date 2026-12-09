@@ -125,6 +125,10 @@ export component ImportPage inherits HorizontalLayout {
                         text: "最佳化：裁白邊、每頁轉成 Sage 螢幕大小的灰階圖";
                         checked <=> AppState.import-optimize-pdf;
                     }
+                    CheckBox {
+                        text: "修復掃描：拉正歪斜、拉開對比、銳利化（樂譜、講義）";
+                        checked <=> AppState.import-repair-pdf;
+                    }
                 }
             }
             Caption { text: "書檔與書目一起寫好，Zen 直接看得到，不用退出重新連線。"; }

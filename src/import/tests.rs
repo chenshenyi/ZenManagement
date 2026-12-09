@@ -25,6 +25,7 @@ fn imports_with_values_and_skips_known_books() {
         encoding: TextEncoding::Auto,
         traditional: true,
         optimize_pdf: false,
+        repair_pdf: false,
         values: vec![("書櫃".to_owned(), "小說".to_owned())],
     };
     let reopened = Session::open(&volume).unwrap();

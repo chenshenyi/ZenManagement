@@ -2,13 +2,14 @@
 
 use std::collections::BTreeSet;
 use std::iter;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use slint::Model as _;
 
 use super::{join_values, model, split_values, strings, value_rows};
-use crate::actions::library::{Edit, edit, remove_books};
+use crate::actions::library::{Edit, edit, remove_books, repair_pdfs};
 use crate::device::natural::natural_order;
 use crate::gui::shell::{Gui, State};
 use crate::gui::ui::{BookRow, DialogKind};
@@ -224,18 +225,31 @@ pub fn save(gui: &Rc<Gui>) {
     gui.propose("儲存書的值", "儲存", false, Arc::new(move |apply| edit(&volume, &change, apply)));
 }
 
-/// 移除勾選的書；沒有勾選時移除選到的那本
-pub fn remove(gui: &Rc<Gui>) {
+/// 勾選的書，沒有勾選時是選到的那本；和 Kobo 的位置
+fn targets(gui: &Rc<Gui>) -> (Vec<String>, PathBuf) {
     let state = gui.state.borrow();
-    let ids: Vec<String> = if state.checked.is_empty() {
+    let ids = if state.checked.is_empty() {
         state.selected.iter().cloned().collect()
     } else {
         state.checked.iter().cloned().collect()
     };
-    let volume = state.volume.clone();
-    drop(state);
+    (ids, state.volume.clone())
+}
+
+/// 移除勾選的書；沒有勾選時移除選到的那本
+pub fn remove(gui: &Rc<Gui>) {
+    let (ids, volume) = targets(gui);
     if ids.is_empty() {
         return;
     }
     gui.propose("移除書", "移除", true, Arc::new(move |apply| remove_books(&volume, &ids, apply)));
+}
+
+/// 修復勾選的 PDF（掃描的樂譜、講義）；沒有勾選時修復選到的那本
+pub fn repair(gui: &Rc<Gui>) {
+    let (ids, volume) = targets(gui);
+    if ids.is_empty() {
+        return;
+    }
+    gui.propose("修復掃描", "修復", false, Arc::new(move |apply| repair_pdfs(&volume, &ids, apply)));
 }

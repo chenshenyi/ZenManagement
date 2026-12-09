@@ -1,9 +1,12 @@
 //! PDF 最佳化：在 Mac 上先把每頁裁掉白邊、畫成螢幕大小的灰階圖，放進 Kobo 的是「每頁一張圖」的 PDF，
 //! 翻頁時不用再算字型與向量。頁數、頁序跟原檔一樣，每頁記下對應原檔的哪個範圍（`writing` 的頁面對應），
 //! 手寫筆記之後才對得回原檔。不改原檔；代價是不能選字、搜尋，目錄（書籤）也不會帶過去。
+//! 「修復掃描」（`repair`）另外把每頁拉正、拉開對比、銳利化，給歪斜或模糊的掃描檔（樂譜、講義）用；
+//! 這時每頁各自裁白邊（拉正後才知道內容在哪），頁面對應記的是拉正前、大約的範圍。
 
 mod geometry;
 mod render;
+mod repair;
 mod writing;
 
 use std::fs;
@@ -22,6 +25,8 @@ use sha2::{Digest as _, Sha256};
 use crate::problem::{Outcome, Problem, hex};
 use geometry::{crop_boxes, round_to};
 use render::{interpreter_settings, render_region, scan_page};
+pub use repair::page::Placement;
+use repair::page::repaired_page;
 use writing::{EncodedImage, OutputPage, SourceInfo, write_pdf};
 
 /// 輸出圖的最大寬高（像素）：Kobo Sage 的螢幕（1440×1920，300 ppi）
@@ -103,11 +108,12 @@ fn output_pixels(width: f64, height: f64) -> (u16, u16) {
     (round_to(width * scale, screen_width).max(1), round_to(height * scale, screen_height).max(1))
 }
 
-/// 匯入時的最佳化：讀 source、寫到 destination（先寫成同資料夾的隱藏暫存檔再改名，Kobo 不會匯入寫到一半的檔）
-pub fn optimize_pdf(source: &Path, destination: &Path) -> Outcome<OptimizedPdf> {
+/// 匯入時的最佳化：讀 source、寫到 destination（先寫成同資料夾的隱藏暫存檔再改名，Kobo 不會匯入寫到一半的檔）；
+/// `repair` 時另外拉正、拉開對比、銳利化
+pub fn optimize_pdf(source: &Path, destination: &Path, repair: bool) -> Outcome<OptimizedPdf> {
     let failed = |step: &str, error: io::Error| Problem::Fatal(format!("{step} 失敗：{error}"));
     let bytes = fs::read(source).map_err(|error| failed(&format!("讀取 {}", source.display()), error))?;
-    let (output, optimized) = optimize_pdf_bytes(bytes, source).map_err(|problem| match problem {
+    let (output, optimized) = optimize_pdf_bytes(bytes, source, repair).map_err(|problem| match problem {
         Problem::Fatal(message) => Problem::Fatal(format!("{message}（不勾「PDF 最佳化」就會照原樣複製）")),
         other @ (Problem::Usage(_) | Problem::Refused(_) | Problem::Restored(_) | Problem::RestoreFailed(_)) => other,
     })?;
@@ -123,20 +129,34 @@ pub fn is_optimized(bytes: &[u8]) -> bool {
 }
 
 /// 最佳化 bytes（原檔的內容，source 只用在訊息裡），回傳輸出的內容
-pub fn optimize_pdf_bytes(bytes: Vec<u8>, source: &Path) -> Outcome<(Vec<u8>, OptimizedPdf)> {
+pub fn optimize_pdf_bytes(bytes: Vec<u8>, source: &Path, repair: bool) -> Outcome<(Vec<u8>, OptimizedPdf)> {
+    build(bytes, source, repair).map(|(output, optimized, _)| (output, optimized))
+}
+
+/// 修復掃描；另外回傳每頁的對應（搬筆跡用）
+pub fn repair_pdf_bytes(bytes: Vec<u8>, source: &Path) -> Outcome<(Vec<u8>, OptimizedPdf, Vec<Placement>)> {
+    build(bytes, source, true)
+}
+
+fn build(bytes: Vec<u8>, source: &Path, repair: bool) -> Outcome<(Vec<u8>, OptimizedPdf, Vec<Placement>)> {
     let sha256 = hex(&Sha256::digest(&bytes));
     let source_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
     let data = PdfData::from(bytes);
     let pdf = open(&data, source)?;
     let page_count = pdf.pages().len();
-    let scans = each_page(&data, source, page_count, &|_, page, cache, settings| scan_page(page, cache, settings))?;
-    let boxes = crop_boxes(&scans);
-    let pages = each_page(&data, source, page_count, &|index, page, cache, settings| {
-        let source_box = boxes.get(index).copied().unwrap_or_default();
-        let pixels = output_pixels(source_box.width(), source_box.height());
-        let image = EncodedImage::encode(&render_region(page, cache, settings, source_box, pixels));
-        OutputPage { source_page: index, source_box, image }
-    })?;
+    let (pages, placements): (Vec<OutputPage>, Vec<Placement>) = if repair {
+        each_page(&data, source, page_count, &repaired_page)?.into_iter().unzip()
+    } else {
+        let scans = each_page(&data, source, page_count, &|_, page, cache, settings| scan_page(page, cache, settings))?;
+        let boxes = crop_boxes(&scans);
+        let pages = each_page(&data, source, page_count, &|index, page, cache, settings| {
+            let source_box = boxes.get(index).copied().unwrap_or_default();
+            let pixels = output_pixels(source_box.width(), source_box.height());
+            let image = EncodedImage::encode(&render_region(page, cache, settings, source_box, pixels));
+            OutputPage { source_page: index, source_box, image }
+        })?;
+        (pages, Vec::new())
+    };
     let metadata = pdf.metadata();
     let info = SourceInfo {
         title: metadata.title.as_deref(),
@@ -146,7 +166,7 @@ pub fn optimize_pdf_bytes(bytes: Vec<u8>, source: &Path) -> Outcome<(Vec<u8>, Op
     };
     let output = write_pdf(&pages, &info);
     let output_bytes = u64::try_from(output.len()).unwrap_or(u64::MAX);
-    Ok((output, OptimizedPdf { pages: page_count, source_bytes, output_bytes }))
+    Ok((output, OptimizedPdf { pages: page_count, source_bytes, output_bytes }, placements))
 }
 
 fn write_atomically(destination: &Path, bytes: &[u8]) -> io::Result<()> {
@@ -193,7 +213,7 @@ mod tests {
         fs::write(&source, write_pdf(&[page.clone(), page], &info)).unwrap();
         let destination = directory.path().join("Books/原檔.pdf");
 
-        let result = optimize_pdf(&source, &destination).unwrap();
+        let result = optimize_pdf(&source, &destination, false).unwrap();
         assert_eq!(result.pages, 2);
         let optimized = Pdf::new(fs::read(&destination).unwrap()).unwrap();
         let (width, height) = optimized.pages()[1].render_dimensions();
@@ -208,7 +228,7 @@ mod tests {
         let source = directory.path().join("壞掉.pdf");
         fs::write(&source, b"not a pdf").unwrap();
         let destination = directory.path().join("out.pdf");
-        let message = optimize_pdf(&source, &destination).unwrap_err().to_string();
+        let message = optimize_pdf(&source, &destination, false).unwrap_err().to_string();
         assert!(message.contains("讀不懂") && message.contains("照原樣複製"), "{message}");
         assert!(!destination.exists());
     }

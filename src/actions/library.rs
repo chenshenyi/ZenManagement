@@ -1,14 +1,17 @@
-//! 書庫的動作：自訂欄位、改書的值（一本或批次）、移除書。
+//! 書庫的動作：自訂欄位、改書的值（一本或批次）、移除書、修復掃描的 PDF。
 
 use std::path::Path;
 
 use super::{Report, finish};
 use crate::device::database::EJECT_NOTICE;
+use crate::device::report::format_size;
 use crate::library::fields::{self, Change};
 use crate::library::removing::{lines as removal_lines, remove, removed_books_dir};
+use crate::library::replacing::pdf::{is_pdf, repaired};
+use crate::library::replacing::{backup_dir, replace};
 use crate::library::values::{self, Mode, set};
 use crate::library::{Listed, Session};
-use crate::paths::Local;
+use crate::paths::{Local, display};
 use crate::problem::{Outcome, Problem};
 use crate::zen::catalog::{Catalog, Field};
 
@@ -141,9 +144,8 @@ pub fn edit(volume: &Path, edit: &Edit, apply: bool) -> Outcome<Report> {
     Ok(finish(lines, "書目已更新。", backup.as_deref(), "書目"))
 }
 
-/// 移除書：書檔移到電腦，書目拿掉
-pub fn remove_books(volume: &Path, queries: &[String], apply: bool) -> Outcome<Report> {
-    let session = Session::open(volume)?;
+/// 依路徑、識別碼或書名找書，同一本只算一次
+fn chosen(session: &Session, queries: &[String]) -> Outcome<Vec<Listed>> {
     let mut books: Vec<Listed> = Vec::new();
     for query in queries {
         let book = session.find(query)?;
@@ -151,6 +153,50 @@ pub fn remove_books(volume: &Path, queries: &[String], apply: bool) -> Outcome<R
             books.push(book);
         }
     }
+    Ok(books)
+}
+
+/// 修復掃描的 PDF：每頁拉正、裁白邊、拉開對比、銳利化；原檔備份到電腦，進度與筆跡跟著搬
+pub fn repair_pdfs(volume: &Path, queries: &[String], apply: bool) -> Outcome<Report> {
+    let session = Session::open(volume)?;
+    let books = chosen(&session, queries)?;
+    if let Some(book) = books.iter().find(|book| !is_pdf(book)) {
+        return Err(Problem::Usage(format!("{}（{}）不是 PDF，只有 PDF 能修復掃描", book.file, book.title)));
+    }
+    let local = Local::from_environment()?;
+    let mut lines: Vec<String> = books.iter().map(|book| format!("修復 {}（{}）", book.file, book.title)).collect();
+    lines.push("每頁拉正歪斜、裁白邊、拉開對比、銳利化；修復後不能選字、搜尋。".to_owned());
+    lines.push(format!(
+        "原檔備份到電腦的 {}；閱讀進度、書籤照舊，筆跡換算到修復後的位置。",
+        display(&backup_dir(&local))
+    ));
+    if !apply {
+        return Ok(Report::preview(lines));
+    }
+    let mut replacements = Vec::new();
+    let mut done = Vec::new();
+    for book in &books {
+        let (replacement, optimized) = repaired(&session, book)?;
+        done.push(format!(
+            "{}：{} 頁，{} → {}",
+            book.file,
+            optimized.pages,
+            format_size(optimized.source_bytes),
+            format_size(optimized.output_bytes)
+        ));
+        replacements.push(replacement);
+    }
+    let directory = replace(&session, &replacements, &local)?;
+    let mut finished = done;
+    finished.push(format!("已修復 {} 本；原檔在 {}。", books.len(), display(&directory)));
+    finished.push(EJECT_NOTICE.to_owned());
+    Ok(Report::done(finished))
+}
+
+/// 移除書：書檔移到電腦，書目拿掉
+pub fn remove_books(volume: &Path, queries: &[String], apply: bool) -> Outcome<Report> {
+    let session = Session::open(volume)?;
+    let books = chosen(&session, queries)?;
     let local = Local::from_environment()?;
     let directory = removed_books_dir(&local);
     let mut lines = removal_lines(&books, &directory);

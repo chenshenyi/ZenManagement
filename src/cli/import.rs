@@ -30,6 +30,9 @@ pub struct ImportArgs {
     /// PDF 裁白邊、每頁畫成 Sage 螢幕大小的灰階圖（翻頁快，但不能選字、放大會糊）
     #[arg(long)]
     optimize_pdf: bool,
+    /// PDF 修復掃描：每頁拉正、拉開對比、銳利化（歪斜或模糊的掃描檔；包含最佳化）
+    #[arg(long)]
+    repair_pdf: bool,
     #[command(flatten)]
     apply: Apply,
 }
@@ -47,6 +50,12 @@ pub fn run(args: &ImportArgs) -> Outcome {
                 .ok_or_else(|| Problem::Usage(format!("--value 要寫成 欄位=值：{pair}")))
         })
         .collect::<Outcome<Vec<_>>>()?;
-    let options = Options { encoding, traditional: !args.keep_simplified, optimize_pdf: args.optimize_pdf, values };
+    let options = Options {
+        encoding,
+        traditional: !args.keep_simplified,
+        optimize_pdf: args.optimize_pdf,
+        repair_pdf: args.repair_pdf,
+        values,
+    };
     print_report(import(&args.volume.volume, &args.files, &options, args.apply.apply))
 }

@@ -3,6 +3,7 @@
 
 pub mod fields;
 pub mod removing;
+pub mod replacing;
 #[cfg(test)]
 mod tests;
 pub mod values;

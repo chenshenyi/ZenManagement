@@ -40,6 +40,8 @@ pub struct Options {
     pub traditional: bool,
     /// PDF 裁白邊、每頁畫成 Sage 螢幕大小的灰階圖
     pub optimize_pdf: bool,
+    /// PDF 另外拉正、拉開對比、銳利化（掃描的樂譜、講義）；包含最佳化
+    pub repair_pdf: bool,
     /// 每本書都寫的欄位值：(欄位, 值)
     pub values: Vec<(String, String)>,
 }
@@ -125,6 +127,7 @@ pub fn lines(items: &[Item], options: &Options) -> Vec<String> {
         .iter()
         .map(|item| {
             let how = match item.format {
+                Format::Pdf if options.repair_pdf => "（PDF 修復掃描：拉正、清晰化）",
                 Format::Pdf if options.optimize_pdf => "（PDF 最佳化）",
                 Format::Epub | Format::Pdf => "",
                 Format::Txt if options.traditional => "（txt 轉繁體 EPUB）",
@@ -144,15 +147,16 @@ pub fn lines(items: &[Item], options: &Options) -> Vec<String> {
 fn prepare(item: &Item, options: &Options, work: &Path) -> Outcome<PathBuf> {
     match item.format {
         Format::Epub => Ok(item.source.clone()),
-        Format::Pdf if !options.optimize_pdf => Ok(item.source.clone()),
+        Format::Pdf if !options.optimize_pdf && !options.repair_pdf => Ok(item.source.clone()),
         Format::Pdf => {
             let bytes = fs::read(&item.source)
                 .map_err(|error| Problem::Fatal(format!("讀不到 {}：{error}", item.source.display())))?;
-            if is_optimized(&bytes) {
+            // 最佳化過的不再最佳化；修復則照樣做（最佳化過的檔也可能是歪的掃描）
+            if is_optimized(&bytes) && !options.repair_pdf {
                 return Ok(item.source.clone());
             }
             let output = work.join("optimized.pdf");
-            optimize_pdf(&item.source, &output)?;
+            optimize_pdf(&item.source, &output, options.repair_pdf)?;
             Ok(output)
         }
         Format::Txt => {

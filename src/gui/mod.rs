@@ -43,6 +43,7 @@ fn connect_library(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_save_book, |gui| library::save(&gui));
     on!(gui, globals, on_revert_book, |gui| library::load_values(&gui));
     on!(gui, globals, on_remove_books, |gui| library::remove(&gui));
+    on!(gui, globals, on_repair_books, |gui| library::repair(&gui));
     on!(gui, globals, on_batch_save, |gui| batch::save(&gui));
     on!(gui, globals, on_batch_revert, |gui| batch::load(&gui, false));
 }

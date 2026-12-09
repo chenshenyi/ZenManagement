@@ -15,6 +15,8 @@ pub const STATE_RELATIVE: &str = ".local/state/zen";
 pub const PROGRAM_RELATIVE: &str = ".adds/zen";
 pub const BOOKS_DIR: &str = "books";
 pub const SCREENSAVER_DIR: &str = "screensaver";
+pub const PROGRESS_DIR: &str = "progress";
+pub const INK_DIR: &str = "ink";
 pub const CATALOG_FILE: &str = "library.json";
 pub const SETTINGS_FILE: &str = "settings.toml";
 pub const LOG_FILE: &str = "zen.log";
@@ -53,6 +55,16 @@ impl Layout {
 
     pub fn log(&self) -> PathBuf {
         self.state.join(LOG_FILE)
+    }
+
+    /// 一本書的閱讀進度、書籤與跳轉標記
+    pub fn progress(&self, id: &str) -> PathBuf {
+        self.data.join(PROGRESS_DIR).join(format!("{id}.json"))
+    }
+
+    /// 一本 PDF 的筆跡
+    pub fn ink(&self, id: &str) -> PathBuf {
+        self.data.join(INK_DIR).join(format!("{id}.json"))
     }
 
     /// 螢幕保護圖（Zen 休眠時挑一張）

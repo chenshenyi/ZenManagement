@@ -99,6 +99,7 @@ pub fn run(gui: &Rc<Gui>) {
         encoding,
         traditional: globals.get_import_traditional(),
         optimize_pdf: globals.get_import_optimize_pdf(),
+        repair_pdf: globals.get_import_repair_pdf(),
         values: values(gui, &rows),
     };
     let files = gui.state.borrow().import_files.clone();

@@ -1,4 +1,4 @@
-//! 書庫的子命令：fields（自訂欄位）、books（列出書）、set（改值）、remove（移除書）。
+//! 書庫的子命令：fields（自訂欄位）、books（列出書）、set（改值）、remove（移除書）、repair-pdf（修復掃描）。
 
 use std::path::Path;
 
@@ -173,6 +173,17 @@ pub struct RemoveArgs {
     apply: Apply,
 }
 
+#[derive(Debug, Args)]
+pub struct RepairPdfArgs {
+    #[command(flatten)]
+    volume: Volume,
+    /// 要修復的 PDF（寫法同 set）
+    #[arg(required = true)]
+    books: Vec<String>,
+    #[command(flatten)]
+    apply: Apply,
+}
+
 pub fn fields(args: &FieldsArgs) -> Outcome {
     let volume = args.volume.volume.as_path();
     match &args.action {
@@ -292,4 +303,8 @@ pub fn set_batch(args: &SetBatchArgs) -> Outcome {
 
 pub fn remove_books(args: &RemoveArgs) -> Outcome {
     print_report(actions::library::remove_books(&args.volume.volume, &args.books, args.apply.apply))
+}
+
+pub fn repair_pdfs(args: &RepairPdfArgs) -> Outcome {
+    print_report(actions::library::repair_pdfs(&args.volume.volume, &args.books, args.apply.apply))
 }

@@ -13,6 +13,13 @@ fn fnv1a(hash: u64, bytes: &[u8]) -> u64 {
     bytes.iter().fold(hash, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(PRIME))
 }
 
+/// 還沒寫成檔的內容的識別碼（跟寫成檔後 `of_file` 算的一樣）
+pub fn of_bytes(bytes: &[u8]) -> String {
+    let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    let head = bytes.get(..usize::try_from(HEAD_BYTES).unwrap_or(usize::MAX)).unwrap_or(bytes);
+    format!("{:016x}", fnv1a(fnv1a(OFFSET_BASIS, &size.to_le_bytes()), head))
+}
+
 pub fn of_file(path: &Path) -> io::Result<String> {
     let file = File::open(path)?;
     let size = file.metadata()?.len();
@@ -26,12 +33,6 @@ mod tests {
     use std::fs;
 
     use super::*;
-
-    fn of_bytes(bytes: &[u8]) -> String {
-        let size = u64::try_from(bytes.len()).unwrap();
-        let head = bytes.get(..usize::try_from(HEAD_BYTES).unwrap()).unwrap_or(bytes);
-        format!("{:016x}", fnv1a(fnv1a(OFFSET_BASIS, &size.to_le_bytes()), head))
-    }
 
     #[test]
     fn file_and_bytes_agree_and_only_the_head_counts() {

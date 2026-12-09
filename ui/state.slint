@@ -117,6 +117,7 @@ export global AppState {
     in-out property <int> import-encoding;
     in-out property <bool> import-traditional: true;
     in-out property <bool> import-optimize-pdf;
+    in-out property <bool> import-repair-pdf;
 
     // 螢幕保護
     in property <[PictureRow]> screensavers;
@@ -158,6 +159,7 @@ export global AppState {
     callback save-book();
     callback revert-book();
     callback remove-books();
+    callback repair-books();
     callback batch-save();
     callback batch-revert();
 

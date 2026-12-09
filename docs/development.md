@@ -13,7 +13,7 @@ Rust、OpenCC、打包與檢查工具，並把 git hooks 指到 `.config/git/hoo
 | `mise run fmt` | 格式化（一定用這個，`cargo fmt` 不讀 `.config/rustfmt.toml`） |
 | `mise run check` | push 前：格式、大檔、密鑰、資料夾規模（`tree`）、clippy、測試、依賴（`deny`、`machete`）；CI 在 macOS 上跑同一個 |
 | `mise run package` | 打包成 Zen 管理.app 並裝到 `~/Applications`；會先在 Zen 的 repo（`ZEN_REPO`，預設 `../Zen`）跑 `mise run build`，把發佈檔放進 .app |
-| `mise run release` | 打包發佈用的 zip（`target/release/`） |
+| `mise run release` | 發佈到 GitHub release（`packaging/release.sh`）：沒有未 commit 的改動、HEAD 等於 `origin/master`、`v<Cargo.toml 的 version>` 沒發佈過才繼續；打包、壓成 `Zen-Management-macos-arm64.zip`（檔名固定，`releases/latest/download/` 一直指向最新版）、產生 `.zip.sha256`（shasum 格式），以 `gh release create` 上傳。app 的「檢查更新」（`self-update`）靠這兩個檔；再發佈先升 version |
 
 ## 改動流程
 
@@ -49,4 +49,5 @@ Rust、OpenCC、打包與檢查工具，並把 git hooks 指到 `.config/git/hoo
 | `device/` | Kobo 磁碟：目錄結構（`layout`）、原廠資料庫的寫入流程（`database/`）、唯讀查詢（`sqlite`）、退出（`eject`）、自然排序（`natural`）、大小與容量（`report`） |
 | `maintenance/` | 清理 macOS 的殘留（`junk`、`trash`） |
 | `paths/` | 電腦上的位置（XDG） |
+| `update/` | 這個 app 的自我更新：查最新版本、下載並比對雜湊（`mod.rs`）、目前的 .app、解開與取代（`bundle`） |
 | `problem.rs` | 錯誤與結束碼 |

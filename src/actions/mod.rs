@@ -6,6 +6,7 @@ pub mod library;
 pub mod marks;
 pub mod screensaver;
 pub mod settings;
+pub mod update;
 
 use std::path::Path;
 

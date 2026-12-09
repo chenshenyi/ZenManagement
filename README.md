@@ -25,6 +25,15 @@
 
 ## 安裝與使用
 
+### 從 GitHub release 安裝（Apple 晶片的 Mac）
+
+1. 到 [最新的 release](https://github.com/chenshenyi/ZenManagement/releases/latest) 下載 `Zen-Management-macos-arm64.zip`，解開後把「Zen 管理.app」放進「應用程式」（或 `~/Applications`）。
+2. app 沒有經過 Apple 公證：第一次打開時 macOS 可能說無法打開，到「系統設定 → 隱私權與安全性」按「強制打開」允許；
+   或在終端機執行 `xattr -dr com.apple.quarantine "/Applications/Zen 管理.app"`（換成放 app 的位置）。
+3. 之後更新：Kobo 頁最下面的「檢查更新…」（命令列 `self-update`）。有新版時列出版本，確認後下載、比對雜湊、取代這個 app 並重新打開。
+
+### 從原始碼打包
+
 需要 [mise](https://mise.jdx.dev/)，以及放在旁邊（`../Zen`，或用 `ZEN_REPO` 指定）的 [Zen](https://github.com/chenshenyi/Zen) repo（打包時一起放進 app）：
 
 ```sh

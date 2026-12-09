@@ -76,6 +76,9 @@
 - 從 Kobo 原廠書庫搬移：「預覽搬移…」（[`migrate`](cli.md#migrate從-kobo-搬移)；勾「保留 Kobo 的書櫃」等於 `--keep-shelves`）。
 - 清理：「預覽清理…」（[`clean`](cli.md#clean清理-macos-的殘留)）。
 - 檔案位置（[`paths`](cli.md#paths)），「在 Finder 顯示備份」。
+- Zen 管理：這個 app 的版本。「檢查更新…」（[`self-update`](cli.md#self-update更新這個-app)，不需要接 Kobo）先在背景查最新的版本，
+  已是最新版時直接顯示結果；有新版時預覽、按「更新並重新打開」後下載並取代 app，成功後用 `open -n` 開新版、結束目前的。
+  從 `cargo run` 開時有新版會拒絕（不在 .app 裡）。
 - 最下面是 Slint 的標示（Slint 的 Royalty-free License 要求，不可移除）。
 
 ## 退出

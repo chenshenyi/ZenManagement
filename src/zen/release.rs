@@ -50,7 +50,7 @@ fn download(url: &str) -> Outcome<Downloaded> {
 }
 
 /// 用系統的 `curl` 把 `url` 下載到 `output`
-pub(super) fn fetch(url: &str, output: &Path, failure: &str) -> Outcome {
+pub fn fetch(url: &str, output: &Path, failure: &str) -> Outcome {
     run(
         Command::new("curl")
             .args(["--fail", "--silent", "--show-error", "--location", "--max-time", TIMEOUT_SECONDS, "--output"])

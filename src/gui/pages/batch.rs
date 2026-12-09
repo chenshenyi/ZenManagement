@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use slint::Model as _;
 
+use super::library::chips;
 use super::{hint_of, join_values, model, split_values};
 use crate::actions::library::{BatchChange, Edit, edit};
 use crate::gui::shell::{Gui, State};
@@ -55,7 +56,13 @@ pub fn load(gui: &Rc<Gui>, keep: bool) {
         .iter()
         .map(|field| {
             let kept = keep.then(|| previous.iter().find(|row| row.field.as_str() == field.name)).flatten();
+            let (chips, choices) = state.session.as_ref().map_or_else(
+                || (model(Vec::new()), model(Vec::new())),
+                |session| chips::rows(session, &field.name, &chips::shared_values(&state, &field.name)),
+            );
             BatchRow {
+                chips,
+                choices,
                 field: field.name.as_str().into(),
                 multiple: field.multiple(),
                 mode: kept.as_ref().map_or(KEEP, |row| row.mode),
@@ -129,6 +136,8 @@ mod tests {
             text: text.into(),
             hint: SharedString::default(),
             current: SharedString::default(),
+            chips: model(Vec::new()),
+            choices: model(Vec::new()),
         }
     }
 

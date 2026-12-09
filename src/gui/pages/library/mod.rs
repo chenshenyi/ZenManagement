@@ -1,6 +1,7 @@
 //! 書庫頁：搜尋、勾選、改選到的書的值、移除；排序與篩選在 `arrange`，書籤與跳轉標記在 `marks`。
 
 pub mod arrange;
+pub mod chips;
 pub mod marks;
 
 use std::path::PathBuf;
@@ -101,7 +102,15 @@ pub fn refresh(gui: &Rc<Gui>) {
 pub fn load_values(gui: &Rc<Gui>) {
     let state = gui.state.borrow();
     let rows = match (&state.session, selected(&state)) {
-        (Some(session), Some(book)) => value_rows(&session.catalog.fields, &book.values),
+        (Some(session), Some(book)) => {
+            let mut rows = value_rows(&session.catalog.fields, &book.values);
+            for row in &mut rows {
+                let current: Vec<String> =
+                    book.values.get(row.field.as_str()).into_iter().flatten().map(ToString::to_string).collect();
+                (row.chips, row.choices) = chips::rows(session, &row.field, &current);
+            }
+            rows
+        }
         _ => Vec::new(),
     };
     gui.globals().set_book_values(model(rows));

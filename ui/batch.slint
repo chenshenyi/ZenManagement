@@ -4,6 +4,7 @@ import { Theme } from "theme.slint";
 import { Select } from "controls.slint";
 import { Field, TextField } from "widgets.slint";
 import { BatchRow } from "state.slint";
+import { ChipPicker } from "chips.slint";
 
 // 單一值的欄位選單只有 不改／設定為／清空，選單的第 2 項對應 mode 4
 export component BatchEditor inherits VerticalLayout {
@@ -28,6 +29,13 @@ export component BatchEditor inherits VerticalLayout {
                 enabled: row.mode != 0 && row.mode != 4;
                 edited(value) => { root.rows[index].text = value; }
             }
+        }
+        ChipPicker {
+            field: row.field;
+            multiple: row.multiple;
+            chips: row.chips;
+            choices: row.choices;
+            batch: true;
         }
     }
     if root.rows.length == 0: Text {

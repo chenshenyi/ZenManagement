@@ -4,6 +4,7 @@ import { Theme } from "theme.slint";
 import { Select } from "controls.slint";
 import { Field, TextField } from "widgets.slint";
 import { ValueRow } from "state.slint";
+import { ChipPicker } from "chips.slint";
 
 export component ValueEditor inherits VerticalLayout {
     in-out property <[ValueRow]> rows;
@@ -28,6 +29,12 @@ export component ValueEditor inherits VerticalLayout {
                 placeholder: row.hint;
                 edited(value) => { root.rows[index].text = value; }
             }
+        }
+        ChipPicker {
+            field: row.field;
+            multiple: row.multiple;
+            chips: row.chips;
+            choices: row.choices;
         }
     }
     if root.rows.length == 0: Text {

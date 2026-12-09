@@ -53,6 +53,18 @@ export struct MarkRow {
     checked: bool,
 }
 
+// 側欄的一個標籤：text 給人看、value 是值、trailing 是「×」或本數
+export struct ValueChoice {
+    text: string,
+    value: string,
+    trailing: string,
+}
+
+// 一行標籤（Slint 沒有會換行的排版，由 Rust 分行）
+export struct ChipLine {
+    items: [ValueChoice],
+}
+
 // 輸入欄位值的一列（書的值、匯入時的值）
 // mode：0 取代、1 加上、2 拿掉（只有可多個的欄位能選，`ValueEditor` 的 `modes` 打開時）
 export struct ValueRow {
@@ -63,6 +75,9 @@ export struct ValueRow {
     mode: int,
     // 讀到的值；切回「取代」時放回輸入框
     current: string,
+    // 可篩選的欄位：目前的值（點了拿掉）、書庫裡已有的其他值（點了加上或取代）；不可篩選的欄位是空的
+    chips: [ChipLine],
+    choices: [ChipLine],
 }
 
 // 批次編輯的一個欄位；mode：0 不改、1 設定為、2 加上、3 拿掉、4 清空（單一值的欄位沒有加上、拿掉：選單是 不改／設定為／清空）
@@ -74,6 +89,9 @@ export struct BatchRow {
     hint: string,
     // 勾選的書目前的值：都一樣時是那個值，不一樣時是「（多個值）」
     current: string,
+    // 可篩選的欄位：勾選的書都有的值（點了每本都拿掉）、書庫裡已有的其他值（點了每本都加上或取代）
+    chips: [ChipLine],
+    choices: [ChipLine],
 }
 
 // Zen 的一個設定；kind：0 文字、1 開關、2 選項
@@ -206,6 +224,8 @@ export global AppState {
     callback sort-chosen(int);
     callback sort-reversed();
     callback filter-toggled(string, string);
+    // 側欄點了標籤：欄位、值、拿掉（否則加上或取代）、批次編輯
+    callback value-chip(string, string, bool, bool);
     callback filter-field-cleared(string);
     callback filter-cleared();
     callback filter-group-toggled(string);

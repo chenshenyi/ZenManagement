@@ -14,7 +14,7 @@ use std::path::Path;
 
 pub use check::verify;
 pub use epub::chars;
-pub use split::{Chapter, OPENING, SPLITTER, resplit, split};
+pub use split::{Chapter, Line, OPENING, SPLITTER, resplit, split};
 pub use zip::read_any as unzip;
 
 use crate::problem::{Outcome, Problem};

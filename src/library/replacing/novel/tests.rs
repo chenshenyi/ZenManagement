@@ -34,8 +34,8 @@ fn rebuild(source: &Source) -> (Vec<Chapter>, Positions) {
         .filter(|(_, keep)| **keep)
         .map(|(block, _)| (block.text.clone(), block.heading))
         .collect();
-    let chapters = resplit(&lines);
-    let map = positions(source, &kept, &chapters);
+    let (chapters, found) = resplit(&lines);
+    let map = positions(source, &kept, &chapters, &found);
     (chapters, map)
 }
 
@@ -84,6 +84,28 @@ fn positions_land_on_the_same_paragraph() {
     assert_eq!(moved["jumps"][0]["to"], json!({"type": "text", "chapter": 0, "offset": 9}));
     assert_eq!(moved["jumps"][0]["name"], "回");
     assert_eq!(moved["fraction"], 0.9);
+}
+
+#[test]
+fn glued_titles_split_and_positions_follow() {
+    let source = Source {
+        splitter: None,
+        documents: vec![vec![
+            block("第1章開始", true),
+            block("內文", false),
+            block("才能共第2章人類代購", false),
+            block("後面", false),
+        ]],
+        ..Source::default()
+    };
+    let (chapters, map) = rebuild(&source);
+    let titles: Vec<&str> = chapters.iter().map(|chapter| chapter.title.as_str()).collect();
+    assert_eq!(titles, ["第1章開始", "第2章人類代購"]);
+    assert_eq!(chapters[0].files, [vec!["內文".to_owned(), "才能共".to_owned()]]);
+    // 舊：第1章開始(6) 內文(3) 才能共第2章人類代購(11) 後面；新：檔 0 = 第1章開始 內文 才能共(4)，檔 1 = 第2章人類代購(8) 後面
+    assert_eq!(map.map(0, 9 + 1), (0, 10), "「能」還在第一個檔");
+    assert_eq!(map.map(0, 9 + 4), (1, 1), "「2」在新的一章");
+    assert_eq!(map.map(0, 20 + 1), (1, 9), "「面」");
 }
 
 #[test]

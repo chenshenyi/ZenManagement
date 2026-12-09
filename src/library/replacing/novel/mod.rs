@@ -15,7 +15,7 @@ use serde_json::Value;
 
 use super::{Replacement, read_json};
 use crate::device::layout::book_stem;
-use crate::import::text::{Chapter, OPENING, SPLITTER, chapters_to_epub, chars, resplit};
+use crate::import::text::{Chapter, Line, OPENING, SPLITTER, chapters_to_epub, chars, resplit};
 use crate::library::{Listed, Session};
 use crate::problem::{Outcome, Problem};
 pub use reading::{Block, Source, read};
@@ -141,19 +141,22 @@ fn new_files(chapters: &[Chapter]) -> Vec<Vec<&str>> {
         .collect()
 }
 
-/// 對照新舊兩本書的段落：舊書留下來的段落依序對到新書文字相同的段落（新書多出來的是新加的章名）
-fn positions(source: &Source, kept: &[bool], chapters: &[Chapter]) -> Positions {
+/// 對照新舊兩本書的段落：切好的段（`found`，記著來自留下來的第幾段第幾個字）依序對到新書文字相同的段落
+/// （新書多出來的是新加的章名）
+fn positions(source: &Source, kept: &[bool], chapters: &[Chapter], found: &[Line]) -> Positions {
     let mut old_starts = Vec::with_capacity(source.documents.len());
-    let mut old_spans = Vec::new();
+    let mut block_starts = Vec::new();
     let mut total = 0;
     for document in &source.documents {
         old_starts.push(total);
         for block in document {
-            old_spans.push((total, chars(&block.text), block.text.as_str()));
+            block_starts.push(total);
             total += chars(&block.text);
         }
     }
-    let mut kept_spans = old_spans.iter().zip(kept).filter(|(_, keep)| **keep).map(|(span, _)| span).peekable();
+    let kept_starts: Vec<u64> =
+        block_starts.iter().zip(kept).filter(|(_, keep)| **keep).map(|(start, _)| *start).collect();
+    let mut pieces = found.iter().peekable();
     let mut new_starts = Vec::new();
     let mut spans = Vec::new();
     let mut new_total = 0;
@@ -161,8 +164,10 @@ fn positions(source: &Source, kept: &[bool], chapters: &[Chapter]) -> Positions 
         new_starts.push(new_total);
         for text in file {
             let length = chars(text);
-            if let Some((old, _, _)) = kept_spans.next_if(|(_, _, old_text)| *old_text == text) {
-                spans.push(Span { old: *old, new: new_total, length });
+            if let Some(piece) = pieces.next_if(|piece| piece.text == text) {
+                let start = kept_starts.get(piece.origin).copied().unwrap_or(total);
+                let offset = u64::try_from(piece.offset).unwrap_or_default();
+                spans.push(Span { old: start + offset, new: new_total, length });
             }
             new_total += length;
         }
@@ -188,11 +193,11 @@ pub fn rebuilt(session: &Session, book: &Listed, source: &Source) -> Outcome<Reb
         .filter(|(_, keep)| **keep)
         .map(|(block, _)| (block.text.clone(), block.heading))
         .collect();
-    let chapters = resplit(&lines);
+    let (chapters, found) = resplit(&lines);
     let title = source.title.clone().unwrap_or_else(|| book_stem(&book.file).to_owned());
     let language = source.language.as_deref().unwrap_or(DEFAULT_LANGUAGE);
     let bytes = chapters_to_epub(&chapters, &title, language)?;
-    let map = positions(source, &kept, &chapters);
+    let map = positions(source, &kept, &chapters, &found);
     let progress = read_json(&session.layout.progress(&book.id))?.map(|progress| map.move_progress(progress));
     let old_chapters = blocks.iter().filter(|block| block.heading).count();
     Ok(Rebuilt {

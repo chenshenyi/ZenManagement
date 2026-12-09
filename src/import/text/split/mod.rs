@@ -43,31 +43,64 @@ fn pack(paragraphs: Vec<String>) -> Vec<Vec<String>> {
     files
 }
 
+/// 切好的一段：文字、是不是章名、從輸入的第幾行第幾個字開始（重新切章節時換算位置用）
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Line {
+    pub text: String,
+    pub title: bool,
+    pub origin: usize,
+    pub offset: usize,
+}
+
+/// 照 `titles::find` 的結果把行變成段：黏在內文後面的章名切成兩段
+fn lines<S: AsRef<str>>(texts: &[S], marks: &[Option<usize>]) -> Vec<Line> {
+    let mut found = Vec::with_capacity(texts.len());
+    for (origin, (text, mark)) in texts.iter().zip(marks).enumerate() {
+        let text = text.as_ref();
+        let line = |piece: &str, title: bool, offset: usize| Line { text: piece.to_owned(), title, origin, offset };
+        match mark {
+            Some(start) if *start > 0 => {
+                let byte = text.char_indices().nth(*start).map_or(text.len(), |(byte, _)| byte);
+                let (body, title) = text.split_at(byte);
+                if !body.trim_end().is_empty() {
+                    found.push(line(body.trim_end(), false, 0));
+                }
+                found.push(line(title, true, *start));
+            }
+            mark => found.push(line(text, mark.is_some(), 0)),
+        }
+    }
+    found
+}
+
 /// 切 txt：每行收合、空行去掉；章名依整本一起判斷（編號式的章名要看整本）
 pub fn split(text: &str) -> Vec<Chapter> {
+    // 章名看原本的行（中文字之間的空白還在，「序 雨夜」才認得出來），段落文字再收合
     let raw: Vec<&str> = text.split(['\n', '\r']).filter(|line| !collapse(line).is_empty()).collect();
-    let marks = titles::find(&raw);
-    chapters(raw.iter().zip(marks).map(|(line, title)| (collapse(line), title)))
+    let marks = titles::find(&raw, &[]);
+    let mut found = lines(&raw, &marks);
+    for line in &mut found {
+        line.text = collapse(&line.text);
+    }
+    found.retain(|line| !line.text.is_empty());
+    chapters(found)
 }
 
 /// 重新切章節：(收合後的一段, 原本是不是章名)。章名照現在的規則重找；原本的章名除非明顯是內文（`is_false_title`），
-/// 也留著（收合後中文字之間的空白沒了，「序 雨夜」變成「序雨夜」，現在的規則認不出來）
-pub fn resplit(lines: &[(String, bool)]) -> Vec<Chapter> {
-    let texts: Vec<&str> = lines.iter().map(|(text, _)| text.as_str()).collect();
-    let marks = titles::find(&texts);
-    chapters(
-        lines
-            .iter()
-            .zip(marks)
-            .map(|((text, old), found)| (text.clone(), found || (*old && !titles::is_false_title(text)))),
-    )
+/// 也留著（收合後中文字之間的空白沒了，「序 雨夜」變成「序雨夜」，現在的規則認不出來）。
+/// 另外回傳切好的段（依序；新書裡不是自己加的章名的段就是這些）
+pub fn resplit(input: &[(String, bool)]) -> (Vec<Chapter>, Vec<Line>) {
+    let texts: Vec<&str> = input.iter().map(|(text, _)| text.as_str()).collect();
+    let old: Vec<bool> = input.iter().map(|(_, old)| *old).collect();
+    let found = lines(&texts, &titles::find(&texts, &old));
+    (chapters(found.clone()), found)
 }
 
-/// 依序的 (收合後的一行, 是不是章名) 組成章
-fn chapters(lines: impl IntoIterator<Item = (String, bool)>) -> Vec<Chapter> {
+/// 依序的段組成章
+fn chapters(found: Vec<Line>) -> Vec<Chapter> {
     let mut chapters: Vec<(String, Vec<String>)> = Vec::new();
     let mut titled = false;
-    for (line, title) in lines {
+    for Line { text: line, title, .. } in found {
         if title {
             titled = true;
             chapters.push((line, Vec::new()));

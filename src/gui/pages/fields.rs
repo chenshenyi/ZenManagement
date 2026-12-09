@@ -1,4 +1,4 @@
-//! 欄位頁：新增、改名、刪除、改型別、單複數、顯示方式與順序。
+//! 欄位頁：新增、改名、刪除、改型別、單複數、顯示方式、能不能篩選與順序。
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -42,6 +42,7 @@ pub fn refresh(gui: &Rc<Gui>) {
                 kind: i32::from(field.kind == FieldType::Number),
                 multiple: field.multiple,
                 show: show_index(field.show),
+                filter: field.filter,
                 count: i32::try_from(catalog.books.iter().filter(|book| book.values.contains_key(&field.name)).count())
                     .unwrap_or(i32::MAX),
             })
@@ -57,8 +58,8 @@ fn propose(gui: &Rc<Gui>, title: &str, confirm: &str, danger: bool, change: Edit
     refresh(gui);
 }
 
-pub fn add(gui: &Rc<Gui>, name: &str, kind: i32, multiple: bool, show: i32) {
-    let field = Field { name: name.trim().to_owned(), kind: kind_of(kind), multiple, show: show_of(show) };
+pub fn add(gui: &Rc<Gui>, name: &str, kind: i32, multiple: bool, show: i32, filter: bool) {
+    let field = Field { name: name.trim().to_owned(), kind: kind_of(kind), multiple, show: show_of(show), filter };
     propose(gui, "新增欄位", "新增", false, Edit::AddField(field));
 }
 
@@ -83,6 +84,10 @@ pub fn set_kind(gui: &Rc<Gui>, name: &str, kind: i32) {
 
 pub fn set_multiple(gui: &Rc<Gui>, name: &str, multiple: bool) {
     change(gui, name, Change { multiple: Some(multiple), ..Change::default() });
+}
+
+pub fn set_filter(gui: &Rc<Gui>, name: &str, filter: bool) {
+    change(gui, name, Change { filter: Some(filter), ..Change::default() });
 }
 
 pub fn set_show(gui: &Rc<Gui>, name: &str, show: i32) {

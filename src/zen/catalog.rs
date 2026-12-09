@@ -49,6 +49,13 @@ pub struct Field {
     pub multiple: bool,
     #[serde(default)]
     pub show: Show,
+    /// 能不能用來篩選（書名、ISBN 這種每本都不同的欄位關掉；預設可以）
+    #[serde(default = "yes")]
+    pub filter: bool,
+}
+
+const fn yes() -> bool {
+    true
 }
 
 /// 欄位的一個值
@@ -190,8 +197,20 @@ mod tests {
         Catalog {
             version: VERSION,
             fields: vec![
-                Field { name: "書名".to_owned(), kind: FieldType::Text, multiple: false, show: Show::Title },
-                Field { name: "集數".to_owned(), kind: FieldType::Number, multiple: false, show: Show::Detail },
+                Field {
+                    name: "書名".to_owned(),
+                    kind: FieldType::Text,
+                    multiple: false,
+                    show: Show::Title,
+                    filter: true,
+                },
+                Field {
+                    name: "集數".to_owned(),
+                    kind: FieldType::Number,
+                    multiple: false,
+                    show: Show::Detail,
+                    filter: true,
+                },
             ],
             books: vec![Entry {
                 id: "0123456789abcdef".to_owned(),

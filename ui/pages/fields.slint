@@ -1,4 +1,4 @@
-// 自訂欄位：型別、可不可以多個值、怎麼顯示、順序（拖左邊的把手）；改名、刪除、新增。每個改動都先確認再寫。
+// 自訂欄位：型別、可不可以多個值、怎麼顯示、能不能篩選、順序（拖左邊的把手）；改名、刪除、新增。每個改動都先確認再寫。
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
@@ -22,9 +22,12 @@ component FieldItem inherits Rectangle {
     border-radius: Theme.radius-small;
     background: root.dragged ? Theme.field : Theme.card;
     opacity: root.dragged ? 0.6 : 1;
+    // 上下留白讓每個元件都是 32px 高、同一條中線（下拉選單、按鈕、輸入框都是 32px）
     HorizontalLayout {
         padding-left: 4px;
         padding-right: 12px;
+        padding-top: 10px;
+        padding-bottom: 10px;
         spacing: 10px;
         alignment: stretch;
         DragHandle {
@@ -38,7 +41,6 @@ component FieldItem inherits Rectangle {
             min-width: 140px;
             horizontal-stretch: 1;
             text: root.field.name;
-            y: (parent.height - self.height) / 2;
             accepted(text) => { AppState.field-rename(root.field.name, text); }
         }
         // 一直佔著位置，名稱改了才出現
@@ -47,7 +49,6 @@ component FieldItem inherits Rectangle {
             width: 76px;
             horizontal-stretch: 0;
             visible: name.text != root.field.name;
-            y: (parent.height - self.height) / 2;
             clicked => { AppState.field-rename(root.field.name, name.text); }
         }
         Select {
@@ -63,6 +64,13 @@ component FieldItem inherits Rectangle {
             checked: root.field.multiple;
             toggled => { AppState.field-multiple(root.field.name, self.checked); }
         }
+        CheckBox {
+            text: "可篩選";
+            width: 84px;
+            horizontal-stretch: 0;
+            checked: root.field.filter;
+            toggled => { AppState.field-filter(root.field.name, self.checked); }
+        }
         Select {
             width: 100px;
             model: FieldChoices.shows;
@@ -77,7 +85,6 @@ component FieldItem inherits Rectangle {
         ActionButton {
             text: "刪除…";
             kind: ButtonStyle.danger;
-            y: (parent.height - self.height) / 2;
             clicked => { AppState.field-delete(root.field.name); }
         }
     }
@@ -139,10 +146,23 @@ export component FieldsPage inherits VerticalLayout {
                     model: FieldChoices.kinds;
                 }
             }
+            // 跟旁邊的輸入框同高、對齊底下那一排
             VerticalLayout {
                 alignment: end;
                 horizontal-stretch: 0;
-                new-multiple := CheckBox { text: "可多個"; }
+                new-multiple := CheckBox {
+                    text: "可多個";
+                    height: 32px;
+                }
+            }
+            VerticalLayout {
+                alignment: end;
+                horizontal-stretch: 0;
+                new-filter := CheckBox {
+                    text: "可篩選";
+                    height: 32px;
+                    checked: true;
+                }
             }
             Field {
                 label: "顯示";
@@ -159,7 +179,7 @@ export component FieldsPage inherits VerticalLayout {
                     kind: ButtonStyle.primary;
                     enabled: AppState.connected && new-name.text != "";
                     clicked => {
-                        AppState.field-add(new-name.text, new-kind.current-index, new-multiple.checked, new-show.current-index);
+                        AppState.field-add(new-name.text, new-kind.current-index, new-multiple.checked, new-show.current-index, new-filter.checked);
                     }
                 }
             }

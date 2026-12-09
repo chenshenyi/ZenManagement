@@ -13,7 +13,13 @@ fn imports_with_values_and_skips_known_books() {
     let local = Local::under(&root.path().join("mac"));
     let session = Session::open(&volume).unwrap();
     let mut catalog = session.catalog.clone();
-    catalog.fields.push(Field { name: "書櫃".to_owned(), kind: FieldType::Text, multiple: true, show: Show::None });
+    catalog.fields.push(Field {
+        name: "書櫃".to_owned(),
+        kind: FieldType::Text,
+        multiple: true,
+        show: Show::None,
+        filter: true,
+    });
     session.save(&catalog, &local).unwrap();
 
     let inbox = root.path().join("inbox");

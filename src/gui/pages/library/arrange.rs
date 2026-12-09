@@ -24,6 +24,7 @@ pub fn show(state: &State, globals: &AppState<'_>) {
         .catalog
         .fields
         .iter()
+        .filter(|field| field.filter)
         .map(|field| {
             let options: Vec<FilterOption> = order::values_of(session, &field.name)
                 .into_iter()

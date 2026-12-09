@@ -59,7 +59,7 @@ impl Plan {
 
 /// 搬過去的欄位：書名當大字、作者與系列在小字、書櫃不顯示（用來篩選）
 fn wanted_fields(with_series: bool) -> Vec<Field> {
-    let field = |name: &str, kind, multiple, show| Field { name: name.to_owned(), kind, multiple, show };
+    let field = |name: &str, kind, multiple, show| Field { name: name.to_owned(), kind, multiple, show, filter: true };
     let mut fields = vec![
         field(TITLE_FIELD, FieldType::Text, false, Show::Title),
         field(AUTHOR_FIELD, FieldType::Text, true, Show::Detail),

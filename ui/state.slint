@@ -16,6 +16,7 @@ export struct FieldRow {
     kind: int,
     multiple: bool,
     show: int,
+    filter: bool,
     count: int,
 }
 
@@ -214,11 +215,12 @@ export global AppState {
     callback batch-save();
     callback batch-revert();
 
-    callback field-add(string, int, bool, int);
+    callback field-add(string, int, bool, int, bool);
     callback field-rename(string, string);
     callback field-delete(string);
     callback field-kind(string, int);
     callback field-multiple(string, bool);
+    callback field-filter(string, bool);
     callback field-show(string, int);
     // 把欄位移到第幾個（從 0 算，拿掉原本那個之後的位置）
     callback field-reorder(string, int);

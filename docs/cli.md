@@ -44,11 +44,12 @@
 
 ### fields
 
-- `fields`：依順序列出欄位（型別、單一或可多個、怎麼顯示）與幾本書有值。
-- `fields add <名稱> [--number] [--multiple] [--show title|detail|none]`：預設文字、單一值、`none`；名稱不能空白、不能重複（`rename` 的新名稱也是）。
+- `fields`：依順序列出欄位（型別、單一或可多個、怎麼顯示，不列在篩選裡的加「不篩選」）與幾本書有值。
+- `fields add <名稱> [--number] [--multiple] [--show title|detail|none] [--no-filter]`：預設文字、單一值、`none`、可以篩選；
+  `--no-filter` 給書名、ISBN 這種每本都不同的欄位，Zen 與書庫頁的篩選都不列（書目的 `"filter": false`）；名稱不能空白、不能重複（`rename` 的新名稱也是）。
 - `fields rename <舊> <新>`：每本書的值跟著換名稱。
 - `fields delete <名稱>`：每本書在這個欄位的值一起刪。
-- `fields change <名稱> [--type text|number] [--multiple|--single] [--show …] [--position N]`：
+- `fields change <名稱> [--type text|number] [--multiple|--single] [--show …] [--filter|--no-filter] [--position N]`：
   文字改數字時每個值都要是數字；改成單一值時每本書最多一個值；`--position` 從 1 開始。
 
 ### books

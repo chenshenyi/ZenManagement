@@ -99,7 +99,13 @@ mod tests {
     use crate::zen::catalog::{Entry, Field, Show};
 
     fn catalog() -> Catalog {
-        let field = |name: &str, kind, multiple| Field { name: name.to_owned(), kind, multiple, show: Show::None };
+        let field = |name: &str, kind, multiple| Field {
+            name: name.to_owned(),
+            kind,
+            multiple,
+            show: Show::None,
+            filter: true,
+        };
         Catalog {
             version: 1,
             fields: vec![field("書櫃", FieldType::Text, true), field("集數", FieldType::Number, false)],

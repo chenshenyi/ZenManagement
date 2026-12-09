@@ -310,7 +310,13 @@ mod tests {
 
     fn catalog(session: &Session) -> Catalog {
         let mut catalog = session.catalog.clone();
-        let field = |name: &str, kind, multiple| Field { name: name.to_owned(), kind, multiple, show: Show::None };
+        let field = |name: &str, kind, multiple| Field {
+            name: name.to_owned(),
+            kind,
+            multiple,
+            show: Show::None,
+            filter: true,
+        };
         fields::add(&mut catalog, field("書櫃", FieldType::Text, true)).unwrap();
         fields::add(&mut catalog, field("集數", FieldType::Number, false)).unwrap();
         catalog

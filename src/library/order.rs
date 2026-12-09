@@ -84,7 +84,7 @@ impl Filter {
 
     /// 只留還存在的欄位（欄位改名或刪掉後）
     pub fn retain_fields(&mut self, session: &Session) {
-        self.chosen.retain(|field, _| session.catalog.fields.iter().any(|known| known.name == *field));
+        self.chosen.retain(|field, _| session.catalog.fields.iter().any(|known| known.name == *field && known.filter));
     }
 
     /// 每個有勾選的欄位，這本書都有一個值是勾選的
@@ -188,7 +188,8 @@ mod tests {
     }
 
     fn session(opened: &[(&str, u64)]) -> Session {
-        let field = |name: &str, kind| Field { name: name.to_owned(), kind, multiple: true, show: Show::None };
+        let field =
+            |name: &str, kind| Field { name: name.to_owned(), kind, multiple: true, show: Show::None, filter: true };
         Session {
             layout: Layout::of(&PathBuf::from("/nowhere")),
             catalog: Catalog {

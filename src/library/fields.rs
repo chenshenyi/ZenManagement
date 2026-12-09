@@ -8,6 +8,8 @@ pub struct Change {
     pub kind: Option<FieldType>,
     pub multiple: Option<bool>,
     pub show: Option<Show>,
+    /// 能不能用來篩選
+    pub filter: Option<bool>,
     /// 移到第幾個（從 1 開始）
     pub position: Option<usize>,
 }
@@ -30,7 +32,8 @@ pub const fn show_label(show: Show) -> &'static str {
 /// 一行說明：「作者（文字、可多個、小字）」
 pub fn describe(field: &Field) -> String {
     let multiple = if field.multiple { "可多個" } else { "單一" };
-    format!("{}（{}、{multiple}、{}）", field.name, type_label(field.kind), show_label(field.show))
+    let filter = if field.filter { "" } else { "、不篩選" };
+    format!("{}（{}、{multiple}、{}{filter}）", field.name, type_label(field.kind), show_label(field.show))
 }
 
 fn index_of(catalog: &Catalog, name: &str) -> Result<usize, String> {
@@ -84,7 +87,7 @@ fn to_number(value: &Value) -> Option<Value> {
     }
 }
 
-/// 改型別、單複數、顯示方式或順序；值轉不過去（文字不是數字、單一值的欄位有好幾個值）時整個不改
+/// 改型別、單複數、顯示方式、能不能篩選或順序；值轉不過去（文字不是數字、單一值的欄位有好幾個值）時整個不改
 pub fn change(catalog: &mut Catalog, name: &str, change: Change) -> Result<Vec<String>, String> {
     let index = index_of(catalog, name)?;
     let Some(field) = catalog.fields.get(index).cloned() else { return Err(format!("沒有「{name}」這個欄位")) };
@@ -122,11 +125,15 @@ pub fn change(catalog: &mut Catalog, name: &str, change: Change) -> Result<Vec<S
     updated.kind = change.kind.unwrap_or(field.kind);
     updated.multiple = change.multiple.unwrap_or(field.multiple);
     updated.show = change.show.unwrap_or(field.show);
+    updated.filter = change.filter.unwrap_or(field.filter);
     if updated.multiple != field.multiple {
         lines.push(format!("「{name}」改成{}", if updated.multiple { "可多個值" } else { "單一值" }));
     }
     if updated.show != field.show {
         lines.push(format!("「{name}」改成{}", show_label(updated.show)));
+    }
+    if updated.filter != field.filter {
+        lines.push(format!("「{name}」改成{}", if updated.filter { "可以篩選" } else { "不列在篩選裡" }));
     }
     let mut fields = catalog.fields.clone();
     fields.remove(index);
@@ -151,8 +158,13 @@ mod tests {
     use crate::zen::catalog::Entry;
 
     fn catalog() -> Catalog {
-        let field =
-            |name: &str, multiple| Field { name: name.to_owned(), kind: FieldType::Text, multiple, show: Show::None };
+        let field = |name: &str, multiple| Field {
+            name: name.to_owned(),
+            kind: FieldType::Text,
+            multiple,
+            show: Show::None,
+            filter: true,
+        };
         let text = |value: &str| Value::Text(value.to_owned());
         let book = |file: &str, values: Vec<(&str, Vec<Value>)>| Entry {
             id: file.to_owned(),
@@ -173,7 +185,13 @@ mod tests {
     #[test]
     fn add_rename_delete() {
         let mut catalog = catalog();
-        let field = Field { name: " 作者 ".to_owned(), kind: FieldType::Text, multiple: true, show: Show::Detail };
+        let field = Field {
+            name: " 作者 ".to_owned(),
+            kind: FieldType::Text,
+            multiple: true,
+            show: Show::Detail,
+            filter: true,
+        };
         assert_eq!(add(&mut catalog, field.clone()).unwrap(), "新增欄位 作者（文字、可多個、小字）");
         assert!(add(&mut catalog, field).is_err(), "重複");
         assert_eq!(rename(&mut catalog, "書櫃", "分類").unwrap(), "欄位「書櫃」改名成「分類」");
@@ -181,6 +199,17 @@ mod tests {
         assert!(rename(&mut catalog, "沒有", "x").is_err());
         assert_eq!(delete(&mut catalog, "分類").unwrap(), "刪除欄位「分類」（2 本書有值，一起刪掉）");
         assert_eq!(catalog.check(), Ok(()));
+    }
+
+    #[test]
+    fn fields_can_be_left_out_of_filters() {
+        let mut catalog = catalog();
+        let off = Change { filter: Some(false), ..Change::default() };
+        assert_eq!(change(&mut catalog, "書櫃", off).unwrap(), ["「書櫃」改成不列在篩選裡"]);
+        assert!(describe(catalog.field("書櫃").unwrap()).ends_with("、不篩選）"));
+        assert!(change(&mut catalog, "書櫃", off).is_err(), "沒有要改的");
+        let old: Field = serde_json::from_str(r#"{"name": "書名", "type": "text"}"#).unwrap();
+        assert!(old.filter, "舊的書目沒寫 filter：可以篩選");
     }
 
     #[test]

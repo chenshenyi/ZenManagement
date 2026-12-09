@@ -77,6 +77,9 @@ enum FieldAction {
         /// Zen 書庫怎麼顯示
         #[arg(long, value_enum, default_value = "none")]
         show: ShowChoice,
+        /// 不列在篩選裡（書名、ISBN 這種每本都不同的欄位）
+        #[arg(long)]
+        no_filter: bool,
         #[command(flatten)]
         apply: Apply,
     },
@@ -93,7 +96,7 @@ enum FieldAction {
         #[command(flatten)]
         apply: Apply,
     },
-    /// 改型別、單複數、顯示方式或順序（值轉不過去時整個不改）
+    /// 改型別、單複數、顯示方式、能不能篩選或順序（值轉不過去時整個不改）
     Change {
         name: String,
         #[arg(long = "type", value_enum)]
@@ -104,6 +107,12 @@ enum FieldAction {
         single: bool,
         #[arg(long, value_enum)]
         show: Option<ShowChoice>,
+        /// 可以篩選
+        #[arg(long, conflicts_with = "no_filter")]
+        filter: bool,
+        /// 不列在篩選裡
+        #[arg(long)]
+        no_filter: bool,
         /// 移到第幾個（從 1 開始）
         #[arg(long)]
         position: Option<usize>,
@@ -198,9 +207,10 @@ pub fn fields(args: &FieldsArgs) -> Outcome {
     let volume = args.volume.volume.as_path();
     match &args.action {
         None => list_fields(volume),
-        Some(FieldAction::Add { name, number, multiple, show, apply }) => {
+        Some(FieldAction::Add { name, number, multiple, show, no_filter, apply }) => {
             let kind = if *number { FieldType::Number } else { FieldType::Text };
-            let field = Field { name: name.clone(), kind, multiple: *multiple, show: (*show).into() };
+            let field =
+                Field { name: name.clone(), kind, multiple: *multiple, show: (*show).into(), filter: !no_filter };
             print_report(edit(volume, &Edit::AddField(field), apply.apply))
         }
         Some(FieldAction::Rename { from, to, apply }) => {
@@ -209,10 +219,16 @@ pub fn fields(args: &FieldsArgs) -> Outcome {
         Some(FieldAction::Delete { name, apply }) => {
             print_report(edit(volume, &Edit::DeleteField(name.clone()), apply.apply))
         }
-        Some(FieldAction::Change { name, kind, multiple, single, show, position, apply }) => {
+        Some(FieldAction::Change { name, kind, multiple, single, show, filter, no_filter, position, apply }) => {
             let multiple = if *multiple { Some(true) } else { single.then_some(false) };
-            let change =
-                Change { kind: kind.map(Into::into), multiple, show: show.map(Into::into), position: *position };
+            let filter = if *filter { Some(true) } else { no_filter.then_some(false) };
+            let change = Change {
+                kind: kind.map(Into::into),
+                multiple,
+                show: show.map(Into::into),
+                filter,
+                position: *position,
+            };
             print_report(edit(volume, &Edit::ChangeField { name: name.clone(), change }, apply.apply))
         }
     }

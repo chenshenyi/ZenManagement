@@ -31,7 +31,8 @@ fn lists_finds_edits_and_removes() {
     assert!(!book.cataloged);
 
     let mut catalog = session.catalog.clone();
-    let field = Field { name: "書名".to_owned(), kind: FieldType::Text, multiple: false, show: Show::Title };
+    let field =
+        Field { name: "書名".to_owned(), kind: FieldType::Text, multiple: false, show: Show::Title, filter: true };
     fields::add(&mut catalog, field).unwrap();
     let index = Session::entry_index(&mut catalog, &book);
     set(&mut catalog, index, "書名", Mode::Replace, &["期中講義".to_owned()]).unwrap();

@@ -69,10 +69,16 @@ fn hint(field: &Field) -> String {
 pub fn value_rows(fields: &[Field], values: &BTreeMap<String, Vec<Value>>) -> Vec<ValueRow> {
     fields
         .iter()
-        .map(|field| ValueRow {
-            field: field.name.as_str().into(),
-            text: values.get(&field.name).map_or_default(|values| join_values(values)).into(),
-            hint: hint(field).into(),
+        .map(|field| {
+            let current: SharedString = values.get(&field.name).map_or_default(|values| join_values(values)).into();
+            ValueRow {
+                field: field.name.as_str().into(),
+                text: current.clone(),
+                hint: hint(field).into(),
+                multiple: field.multiple,
+                mode: 0,
+                current,
+            }
         })
         .collect()
 }

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use slint::Model as _;
 
 use super::{join_values, model, split_values, value_rows};
-use crate::actions::library::{Edit, edit, rebuild_novels, remove_books, repair_pdfs};
+use crate::actions::library::{BatchChange, Edit, edit, rebuild_novels, remove_books, repair_pdfs};
 use crate::gui::shell::{Gui, State};
 use crate::gui::ui::{BookRow, DialogKind};
 use crate::library::replacing::novel::is_epub;
@@ -146,33 +146,47 @@ pub fn search(gui: &Rc<Gui>, text: &str) {
     refresh(gui);
 }
 
-/// 儲存：只送有改的欄位
+/// 每列選單的「加上」「拿掉」（跟 `ui/values.slint` 一致；0 是取代）
+const ADD: i32 = 1;
+const REMOVE: i32 = 2;
+
+const fn row_mode(mode: i32) -> Mode {
+    match mode {
+        ADD => Mode::Add,
+        REMOVE => Mode::Remove,
+        _ => Mode::Replace,
+    }
+}
+
+/// 儲存：只送有改的欄位；加上、拿掉的欄位有填值才送（同 `set --add／--remove`）
 pub fn save(gui: &Rc<Gui>) {
     let state = gui.state.borrow();
     let (Some(session), Some(book)) = (&state.session, selected(&state)) else {
         return;
     };
     let rows = gui.globals().get_book_values();
-    let mut values = Vec::new();
+    let mut changes = Vec::new();
     for row in rows.iter() {
         let Some(field) = session.catalog.field(&row.field) else {
             continue;
         };
         let given = split_values(&row.text, field.multiple);
+        let mode = if field.multiple { row_mode(row.mode) } else { Mode::Replace };
         let current: Vec<String> =
             book.values.get(&field.name).into_iter().flatten().map(ToString::to_string).collect();
-        if given != current {
-            values.push((field.name.clone(), given));
+        let differs = if mode == Mode::Replace { given != current } else { !given.is_empty() };
+        if differs {
+            changes.push(BatchChange { field: field.name.clone(), mode, values: given });
         }
     }
     let volume = state.volume.clone();
     drop(state);
-    if values.is_empty() {
+    if changes.is_empty() {
         gui.show(DialogKind::Result, "儲存", &["沒有修改。".to_owned()]);
         return;
     }
-    let change = Edit::SetValues { book: book.id, mode: Mode::Replace, values };
-    gui.propose("儲存書的值", "儲存", false, Arc::new(move |apply| edit(&volume, &change, apply)));
+    let request = Edit::SetValues { book: book.id, changes };
+    gui.propose("儲存書的值", "儲存", false, Arc::new(move |apply| edit(&volume, &request, apply)));
 }
 
 /// 勾選的書，沒有勾選時是選到的那本；和 Kobo 的位置

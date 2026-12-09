@@ -254,10 +254,11 @@ export component LibraryPage inherits HorizontalLayout {
                 vertical-stretch: 1;
                 ValueEditor {
                     width: parent.width - 12px;
+                    modes: true;
                     rows <=> AppState.book-values;
                 }
             }
-            if AppState.detail-tab == 0: Caption { text: "可多個的欄位用「、」或逗號分隔；清空就是拿掉。"; }
+            if AppState.detail-tab == 0: Caption { text: "可多個的欄位用「、」或逗號分隔，可選取代、加上或拿掉；取代時清空就是拿掉全部。"; }
             if AppState.detail-tab == 0: HorizontalLayout {
                 alignment: end;
                 spacing: 10px;

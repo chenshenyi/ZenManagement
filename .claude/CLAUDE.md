@@ -46,7 +46,7 @@ Rust 細則在 `.claude/rules/code/`（碰到 `.rs`、`.slint` 自動載入）�
 
 ## 電腦上的檔案位置（XDG）
 
-- 備份：`${XDG_DATA_HOME:-~/.local/share}/zen-management/backups/{db,catalog,settings,books}`。
+- 備份：`${XDG_DATA_HOME:-~/.local/share}/zen-management/backups/{db,catalog,settings,progress,books}`。
 - 從 Kobo 移除的東西：`~/zen-removed/<日期>/`（`paths::Local`）。
 - 測試一律用 `Local::under(暫存目錄)`，不寫真的家目錄。
 

@@ -108,6 +108,24 @@
 - 換檔、備份、搬資料同 `repair-pdf`。閱讀進度、書籤、跳轉標記的 `{chapter, offset}`：舊位置換成全書第幾個字元，
   對到同一段在新書的位置再換回（Zen 的 `docs/epub.md` 第 7 節）；落在拿掉的章名裡時移到下一段的開頭。PDF 型的位置不動。
 
+### marks
+
+`marks <書>`：列出這本書在 Zen 裡的書籤與跳轉標記（`progress/<識別碼>.json` 的 `bookmarks`、`jumps`），照檔案裡的順序編號：
+書籤是 `b1`、`b2`…，跳轉標記是 `j1`…（跟 Zen 書籤清單、跳轉標記清單的順序相同）。
+
+```
+《講義》
+  b1　書籤　第 4 頁
+  j1　跳轉「反覆」　第 5 頁 → 第 2 頁
+```
+
+- 位置：PDF 寫「第 n 頁」；EPUB 讀書檔，寫最近的章名（`h1`～`h6`，往前面的文件找）與那個位置開頭最多 14 個字的片段（`〈章名〉「片段…」`），
+  讀不到書檔時寫「第 c 份文件第 o 字」。字數的算法同 `rebuild-novel`（每段多算 1 個分隔，落在分隔上算下一段的開頭）。
+- `marks <書> --delete b1 --delete j2`：刪除（編號是刪之前的，同一個寫兩次只算一次）；`marks <書> --rename j1=新名稱`：替跳轉標記改名
+  （去掉頭尾空白，不能空白、最多 20 個字；書籤沒有名稱）。兩個不能一起用。預設只預覽，`--apply` 才寫。編號不存在、改書籤的名稱等 exit 3。
+- 只改 `bookmarks`、`jumps` 兩個陣列，其他鍵（閱讀進度、打開時間…）原樣保留；寫回經 `zen::storage::write`（寫入前比對讀取時的雜湊，
+  備份在 `backups/progress/<識別碼>/`）。
+
 ## import：匯入書
 
 `import <檔案>… [--value 欄位=值]… [--encoding auto|utf-8-sig|gb18030|big5] [--keep-simplified] [--optimize-pdf] [--repair-pdf] [--apply]`

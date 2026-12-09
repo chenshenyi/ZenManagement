@@ -53,6 +53,11 @@ fn connect_library(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_remove_books, |gui| library::remove(&gui));
     on!(gui, globals, on_repair_books, |gui| library::repair(&gui));
     on!(gui, globals, on_rebuild_books, |gui| library::rebuild(&gui));
+    on!(gui, globals, on_marks_shown, |gui| library::marks::load(&gui));
+    on!(gui, globals, on_marks_delete, |gui| library::marks::delete(&gui));
+    on!(gui, globals, on_mark_rename, |gui, key: SharedString, name: SharedString| {
+        library::marks::rename(&gui, &key, &name);
+    });
     on!(gui, globals, on_batch_save, |gui| batch::save(&gui));
     on!(gui, globals, on_batch_revert, |gui| batch::load(&gui, false));
 }

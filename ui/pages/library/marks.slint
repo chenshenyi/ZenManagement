@@ -1,0 +1,51 @@
+// 一本書的書籤與跳轉標記（Zen 的進度檔）：勾選後刪除；跳轉標記可以改名（改了按 Enter 或「改名…」）
+
+import { Theme } from "../../theme.slint";
+import { CheckBox } from "../../controls.slint";
+import { ActionButton, ButtonStyle, TextField } from "../../widgets.slint";
+import { AppState, MarkRow } from "../../state.slint";
+
+export component MarkList inherits VerticalLayout {
+    in-out property <[MarkRow]> rows;
+    spacing: 14px;
+    alignment: start;
+    for row[index] in root.rows: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            CheckBox {
+                text: row.title;
+                checked: row.checked;
+                toggled => { root.rows[index].checked = !row.checked; }
+            }
+            Text {
+                text: row.jump ? "\{row.place} → \{row.target}" : row.place;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                color: Theme.text;
+                font-size: Theme.font-body;
+            }
+        }
+        if row.jump: HorizontalLayout {
+            padding-left: 26px;
+            spacing: 8px;
+            name := TextField {
+                text: row.name;
+                placeholder: "名稱";
+                edited(value) => { root.rows[index].name = value; }
+                accepted(value) => { AppState.mark-rename(row.key, value); }
+            }
+            ActionButton {
+                text: "改名…";
+                clicked => { AppState.mark-rename(row.key, name.text); }
+            }
+        }
+    }
+    if root.rows.length == 0: Text {
+        text: AppState.marks-problem != "" ? AppState.marks-problem : "這本書沒有書籤或跳轉標記（在 Zen 裡加）。";
+        wrap: word-wrap;
+        color: Theme.secondary;
+        font-size: Theme.font-body;
+    }
+}

@@ -1,6 +1,7 @@
-//! 書庫頁：搜尋、勾選、改選到的書的值、移除；排序與篩選在 `arrange`。
+//! 書庫頁：搜尋、勾選、改選到的書的值、移除；排序與篩選在 `arrange`，書籤與跳轉標記在 `marks`。
 
 pub mod arrange;
+pub mod marks;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -104,6 +105,8 @@ pub fn load_values(gui: &Rc<Gui>) {
         _ => Vec::new(),
     };
     gui.globals().set_book_values(model(rows));
+    drop(state);
+    marks::load(gui);
 }
 
 pub fn pick(gui: &Rc<Gui>, id: &str) {

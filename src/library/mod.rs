@@ -2,6 +2,7 @@
 //! 在記憶體裡改，預覽與 `--apply` 印出同樣的變更說明，`--apply` 才經 `Catalog::store` 寫回。
 
 pub mod fields;
+pub mod marks;
 pub mod order;
 pub mod removing;
 pub mod replacing;

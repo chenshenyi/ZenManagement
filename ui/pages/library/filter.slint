@@ -1,0 +1,150 @@
+// 書庫的篩選選單：每個欄位一組（可收合），勾選值；選了的條件在搜尋列下方列成可以點掉的標籤
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../../theme.slint";
+import { CheckBox } from "../../controls.slint";
+import { ActionButton, ButtonStyle, Caption, Icon } from "../../widgets.slint";
+import { AppState } from "../../state.slint";
+
+// 目前的一個篩選條件：「欄位：值、值 ✕」，點了拿掉這個欄位的條件
+export component Chip inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: "拿掉篩選 " + root.text;
+    accessible-action-default => { root.clicked(); }
+    height: 26px;
+    max-width: 260px;
+    border-radius: 13px;
+    background: touch.has-hover ? Theme.accent-soft.with-alpha(0.25) : Theme.accent-soft;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 6px;
+        Text {
+            text: root.text;
+            color: Theme.accent;
+            font-size: Theme.font-small;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Icon {
+            icon: @image-url("../../icons/close.svg");
+            tint: Theme.accent;
+            size: 10px;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 篩選選單裡一個欄位的標題列：點了展開或收起
+component GroupHeader inherits Rectangle {
+    in property <string> text;
+    in property <bool> open;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    accessible-action-default => { root.clicked(); }
+    height: 30px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.card-hover : transparent;
+    HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 6px;
+        spacing: 6px;
+        Icon {
+            icon: @image-url("../../icons/chevron-down.svg");
+            tint: Theme.secondary;
+            size: 11px;
+            transform-rotation: root.open ? 0deg : -90deg;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.font-body;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 「篩選」按鈕與它的選單：每個欄位列出出現過的值（幾本），勾幾個都可以；同一個欄位符合任一個、不同欄位都要符合（跟 Zen 一樣）
+export component FilterButton inherits ActionButton {
+    text: AppState.filter-chips.length > 0 ? "篩選（\{AppState.filter-chips.length}）" : "篩選";
+    has-icon: true;
+    icon: @image-url("../../icons/sliders.svg");
+    kind: AppState.filter-chips.length > 0 ? ButtonStyle.primary : ButtonStyle.normal;
+    enabled: AppState.filter-groups.length > 0;
+    clicked => { popup.show(); }
+    popup := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        x: root.width - self.width;
+        y: root.height + 4px;
+        width: 300px;
+        height: min(content.preferred-height + 2px, 460px);
+        Rectangle {
+            background: Theme.card;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 18px;
+            drop-shadow-offset-y: 6px;
+            drop-shadow-color: Theme.popup-shadow;
+            clip: true;
+            ScrollView {
+                content := VerticalLayout {
+                    padding: 14px;
+                    spacing: 12px;
+                    HorizontalLayout {
+                        Text {
+                            text: "篩選";
+                            color: Theme.text;
+                            font-size: Theme.font-heading;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if AppState.filter-chips.length > 0: ActionButton {
+                            text: "清除全部";
+                            kind: ButtonStyle.ghost;
+                            height: 26px;
+                            clicked => { AppState.filter-cleared(); }
+                        }
+                    }
+                    Caption { text: "同一個欄位勾多個值：符合任一個；不同欄位：都要符合。"; }
+                    for group in AppState.filter-groups: VerticalLayout {
+                        spacing: 6px;
+                        GroupHeader {
+                            text: group.chosen > 0 ? "\{group.field}（已勾 \{group.chosen}）" : group.field;
+                            open: group.open;
+                            clicked => { AppState.filter-group-toggled(group.field); }
+                        }
+                        if group.open: VerticalLayout {
+                            spacing: 6px;
+                            padding-left: 4px;
+                            padding-bottom: 4px;
+                            for option in group.options: CheckBox {
+                            text: "\{option.text}（\{option.count}）";
+                            checked: option.on;
+                                toggled => { AppState.filter-toggled(group.field, option.text); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

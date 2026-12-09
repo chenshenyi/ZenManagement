@@ -41,6 +41,17 @@ export struct FilterChip {
 }
 
 // 輸入欄位值的一列（書的值、匯入時的值）
+// 書庫頁右邊「書籤與跳轉」的一列；key 是 b1、j1（命令列 marks 的編號），name 是跳轉標記的名稱（可以改）
+export struct MarkRow {
+    key: string,
+    title: string,
+    place: string,
+    target: string,
+    name: string,
+    jump: bool,
+    checked: bool,
+}
+
 export struct ValueRow {
     field: string,
     text: string,
@@ -132,6 +143,11 @@ export global AppState {
     in property <bool> can-repair;
     in property <bool> can-rebuild;
     in-out property <[ValueRow]> book-values;
+    // 選到一本書時右邊顯示什麼：0 欄位值、1 書籤與跳轉
+    in-out property <int> detail-tab;
+    in-out property <[MarkRow]> book-marks;
+    // 讀書籤時的問題（讀不到進度檔等）；空字串是沒有
+    in property <string> marks-problem;
     in-out property <[BatchRow]> batch-values;
 
     // 欄位
@@ -189,6 +205,9 @@ export global AppState {
     callback check-all(bool);
     callback save-book();
     callback revert-book();
+    callback marks-shown();
+    callback marks-delete();
+    callback mark-rename(string, string);
     callback remove-books();
     callback repair-books();
     callback rebuild-books();

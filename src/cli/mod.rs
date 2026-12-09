@@ -5,6 +5,7 @@
 
 mod import;
 mod library;
+mod marks;
 mod screensaver;
 mod settings;
 
@@ -70,6 +71,8 @@ enum Command {
     RepairPdf(library::RepairPdfArgs),
     /// 重新產生書庫裡的小說：照現在的切章節規則重新切成 Zen 的文字 EPUB，進度跟著換算（不給書時是全部；預設只預覽）
     RebuildNovel(library::RebuildNovelArgs),
+    /// 列出一本書的書籤與跳轉標記；--delete 刪除、--rename 替跳轉標記改名（預設只預覽）
+    Marks(marks::MarksArgs),
     /// 列出、加入或移除 Zen 的螢幕保護圖（沒有子命令時列出）
     Screensaver(screensaver::ScreensaverArgs),
     /// 列出或修改 Zen 的設定（沒有子命令時列出）
@@ -152,6 +155,7 @@ pub fn run(cli: &Cli) -> Outcome {
         Command::Remove(args) => library::remove_books(args),
         Command::RepairPdf(args) => library::repair_pdfs(args),
         Command::RebuildNovel(args) => library::rebuild_novels(args),
+        Command::Marks(args) => marks::run(args),
         Command::Screensaver(args) => screensaver::run(args),
         Command::Settings(args) => settings::run(args),
         Command::InstallZen { volume, from, bundled, apply } => {

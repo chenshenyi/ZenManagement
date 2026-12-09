@@ -3,6 +3,7 @@
 
 pub mod import;
 pub mod library;
+pub mod marks;
 pub mod screensaver;
 pub mod settings;
 

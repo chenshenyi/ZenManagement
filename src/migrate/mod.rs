@@ -19,7 +19,7 @@ use crate::device::report::format_size;
 use crate::paths::Local;
 use crate::problem::{Outcome, Problem};
 use crate::zen::books::{copy_in, existing, remove_copies};
-use crate::zen::catalog::Catalog;
+use crate::zen::catalog::{Catalog, check_zen};
 use crate::zen::layout::Layout;
 use kobo::KoboLibrary;
 use plan::Plan;
@@ -52,6 +52,7 @@ pub fn apply(volume: &Path, plan: &Plan, seen: Option<&str>, local: &Local, dele
     let layout = Layout::of(volume);
     let mut done = Done::default();
     if plan.has_books() {
+        check_zen(&layout)?;
         let free = disk_usage(volume)?.free;
         let needed = plan.total_size() + SPACE_HEADROOM_BYTES;
         if free < needed {

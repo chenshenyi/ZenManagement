@@ -1,4 +1,4 @@
-//! 欄位頁：新增、改名、刪除、改型別、單複數、顯示方式、能不能篩選與順序。
+//! 欄位頁：新增、改名、刪除、改型別（文字／數字／標籤）、顯示方式、能不能篩選與順序。
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -11,7 +11,19 @@ use crate::library::fields::Change;
 use crate::zen::catalog::{Field, FieldType, Show};
 
 const fn kind_of(index: i32) -> FieldType {
-    if index == 1 { FieldType::Number } else { FieldType::Text }
+    match index {
+        1 => FieldType::Number,
+        2 => FieldType::Tag,
+        _ => FieldType::Text,
+    }
+}
+
+const fn kind_index(kind: FieldType) -> i32 {
+    match kind {
+        FieldType::Text => 0,
+        FieldType::Number => 1,
+        FieldType::Tag => 2,
+    }
 }
 
 const fn show_of(index: i32) -> Show {
@@ -39,8 +51,7 @@ pub fn refresh(gui: &Rc<Gui>) {
             .iter()
             .map(|field| FieldRow {
                 name: field.name.as_str().into(),
-                kind: i32::from(field.kind == FieldType::Number),
-                multiple: field.multiple,
+                kind: kind_index(field.kind),
                 show: show_index(field.show),
                 filter: field.filter,
                 count: i32::try_from(catalog.books.iter().filter(|book| book.values.contains_key(&field.name)).count())
@@ -58,8 +69,8 @@ fn propose(gui: &Rc<Gui>, title: &str, confirm: &str, danger: bool, change: Edit
     refresh(gui);
 }
 
-pub fn add(gui: &Rc<Gui>, name: &str, kind: i32, multiple: bool, show: i32, filter: bool) {
-    let field = Field { name: name.trim().to_owned(), kind: kind_of(kind), multiple, show: show_of(show), filter };
+pub fn add(gui: &Rc<Gui>, name: &str, kind: i32, show: i32, filter: bool) {
+    let field = Field { name: name.trim().to_owned(), kind: kind_of(kind), show: show_of(show), filter };
     propose(gui, "新增欄位", "新增", false, Edit::AddField(field));
 }
 
@@ -80,10 +91,6 @@ fn change(gui: &Rc<Gui>, name: &str, change: Change) {
 
 pub fn set_kind(gui: &Rc<Gui>, name: &str, kind: i32) {
     change(gui, name, Change { kind: Some(kind_of(kind)), ..Change::default() });
-}
-
-pub fn set_multiple(gui: &Rc<Gui>, name: &str, multiple: bool) {
-    change(gui, name, Change { multiple: Some(multiple), ..Change::default() });
 }
 
 pub fn set_filter(gui: &Rc<Gui>, name: &str, filter: bool) {

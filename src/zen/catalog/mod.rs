@@ -1,10 +1,13 @@
-//! Zen 的書目（`library.json`）：Zen Management 寫、Zen 只讀。欄位全部由使用者定義（名稱、文字或數字、
-//! 能不能多個值、怎麼顯示），每本書記各欄位的值。格式見 Zen 的 `docs/formats.md`「library.json」，兩邊要一致。
+//! Zen 的書目（`library.json`）：Zen Management 寫、Zen 只讀。欄位全部由使用者定義（名稱、文字／數字／標籤、
+//! 怎麼顯示、能不能篩選），每本書記各欄位的值。格式見 Zen 的 `docs/formats.md`「library.json」，兩邊要一致。
+//! 讀第 1 版（`multiple` 旗標）與第 2 版，一律寫第 2 版。
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
 use std::io::ErrorKind;
+#[cfg(test)]
+use std::path::Path;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -12,19 +15,26 @@ use serde::{Deserialize, Serialize};
 use crate::device::database::backup::BackupNaming;
 use crate::paths::{CATALOG_BACKUP_DIR, Local};
 use crate::problem::{Outcome, Problem};
+use crate::zen::install::installed_version;
 use crate::zen::layout::Layout;
 use crate::zen::storage::{self, fingerprint};
 
 /// 這版寫的格式
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
+/// 第一個讀得懂第 2 版書目的 Zen；Kobo 上的 Zen 比這舊（或讀不到版本）時不寫書目
+pub const MIN_ZEN: &str = "0.1.8";
 const NAMING: BackupNaming = BackupNaming { prefix: "library-", suffix: ".json" };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FieldType {
+    /// 單一文字
     #[default]
     Text,
+    /// 單一數字
     Number,
+    /// 標籤：可多個文字值
+    Tag,
 }
 
 /// Zen 書庫一列怎麼顯示這個欄位
@@ -41,17 +51,43 @@ pub enum Show {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "RawField")]
 pub struct Field {
     pub name: String,
-    #[serde(default, rename = "type")]
+    #[serde(rename = "type")]
     pub kind: FieldType,
-    #[serde(default)]
-    pub multiple: bool,
-    #[serde(default)]
     pub show: Show,
     /// 能不能用來篩選（書名、ISBN 這種每本都不同的欄位關掉；預設可以）
-    #[serde(default = "yes")]
     pub filter: bool,
+}
+
+impl Field {
+    /// 可以有好幾個值（標籤）
+    #[must_use]
+    pub fn multiple(&self) -> bool {
+        self.kind == FieldType::Tag
+    }
+}
+
+/// 讀進來的欄位：第 1 版有 `multiple`，可多個的文字或數字欄位都是第 2 版的標籤
+#[derive(Deserialize)]
+struct RawField {
+    name: String,
+    #[serde(default, rename = "type")]
+    kind: FieldType,
+    #[serde(default)]
+    multiple: bool,
+    #[serde(default)]
+    show: Show,
+    #[serde(default = "yes")]
+    filter: bool,
+}
+
+impl From<RawField> for Field {
+    fn from(raw: RawField) -> Self {
+        let kind = if raw.multiple { FieldType::Tag } else { raw.kind };
+        Self { name: raw.name, kind, show: raw.show, filter: raw.filter }
+    }
 }
 
 const fn yes() -> bool {
@@ -122,6 +158,8 @@ impl Catalog {
         };
         let catalog: Self = serde_json::from_slice(&bytes)
             .map_err(|error| Problem::Refused(format!("{shown} 格式錯誤，沒有變更：{error}")))?;
+        let mut catalog = catalog;
+        catalog.upgrade();
         if catalog.version > VERSION {
             return Err(Problem::Refused(format!(
                 "{shown} 是較新的格式（第 {} 版），請更新 Zen Management。",
@@ -132,8 +170,36 @@ impl Catalog {
         Ok(Loaded { catalog, seen })
     }
 
-    /// 檢查後寫回 Kobo；成功時回傳備份（原本沒有書目時是 None）
+    /// 讀到的是第 1 版：標籤欄位（原本可多個的數字欄位）裡的數字照顯示的寫法轉成文字。`version` 不改，
+    /// 預覽靠它說明會轉成第 2 版
+    fn upgrade(&mut self) {
+        if self.version >= VERSION {
+            return;
+        }
+        let tags: Vec<String> =
+            self.fields.iter().filter(|field| field.kind == FieldType::Tag).map(|field| field.name.clone()).collect();
+        for book in &mut self.books {
+            for name in &tags {
+                if let Some(values) = book.values.get_mut(name) {
+                    for value in values.iter_mut() {
+                        if let Value::Number(_) = value {
+                            *value = Value::Text(value.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// 寫入時要說明的事：讀到的是舊格式時會轉成第 2 版
+    #[must_use]
+    pub fn upgrade_note(&self) -> Option<String> {
+        (self.version < VERSION).then(|| format!("書目會從第 {} 版轉成第 {VERSION} 版的格式。", self.version.max(1)))
+    }
+
+    /// 檢查後寫回 Kobo；成功時回傳備份（原本沒有書目時是 None）。Kobo 上的 Zen 讀不懂第 2 版時拒絕
     pub fn store(&self, layout: &Layout, local: &Local, seen: Option<&str>) -> Outcome<Option<PathBuf>> {
+        check_zen(layout)?;
         self.check().map_err(|reason| Problem::Fatal(format!("書目內容不一致，沒有寫入：{reason}")))?;
         let mut catalog = self.clone();
         catalog.version = VERSION;
@@ -171,13 +237,13 @@ impl Catalog {
             }
             for (name, values) in &book.values {
                 let field = self.field(name).ok_or_else(|| format!("{} 用了沒定義的欄位「{name}」", book.file))?;
-                if values.is_empty() || (!field.multiple && values.len() > 1) {
+                if values.is_empty() || (!field.multiple() && values.len() > 1) {
                     return Err(format!("{} 的「{name}」值的個數不對（{} 個）", book.file, values.len()));
                 }
                 let fits = |value: &Value| {
                     matches!(
                         (value, field.kind),
-                        (Value::Number(_), FieldType::Number) | (Value::Text(_), FieldType::Text)
+                        (Value::Number(_), FieldType::Number) | (Value::Text(_), FieldType::Text | FieldType::Tag)
                     )
                 };
                 if !values.iter().all(fits) {
@@ -189,84 +255,40 @@ impl Catalog {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn sample() -> Catalog {
-        Catalog {
-            version: VERSION,
-            fields: vec![
-                Field {
-                    name: "書名".to_owned(),
-                    kind: FieldType::Text,
-                    multiple: false,
-                    show: Show::Title,
-                    filter: true,
-                },
-                Field {
-                    name: "集數".to_owned(),
-                    kind: FieldType::Number,
-                    multiple: false,
-                    show: Show::Detail,
-                    filter: true,
-                },
-            ],
-            books: vec![Entry {
-                id: "0123456789abcdef".to_owned(),
-                file: "小說/甲.epub".to_owned(),
-                added: 5,
-                values: BTreeMap::from([
-                    ("書名".to_owned(), vec![Value::Text("甲".to_owned())]),
-                    ("集數".to_owned(), vec![Value::Number(2.0)]),
-                ]),
-            }],
-        }
-    }
-
-    #[test]
-    fn writes_the_format_zen_reads() {
-        let text = serde_json::to_string(&sample()).unwrap();
-        assert!(text.contains(r#""type":"number""#), "{text}");
-        assert!(text.contains(r#""show":"title""#), "{text}");
-        assert!(text.contains(r#""集數":[2.0]"#), "{text}");
-        assert_eq!(serde_json::from_str::<Catalog>(&text).unwrap(), sample());
-    }
-
-    #[test]
-    fn check_finds_inconsistencies() {
-        assert_eq!(sample().check(), Ok(()));
-        let with = |field: &str, values: Vec<Value>| {
-            let mut changed = sample();
-            changed.books[0].values.insert(field.to_owned(), values);
-            changed.check()
-        };
-        let text = |value: &str| Value::Text(value.to_owned());
-        assert!(with("集數", vec![text("二")]).is_err(), "數字欄位放文字");
-        assert!(with("書名", vec![text("a"), text("b")]).is_err(), "單一值放兩個");
-        assert!(with("作者", vec![text("a")]).is_err(), "沒定義的欄位");
-        let mut duplicated = sample();
-        duplicated.fields.push(duplicated.fields[0].clone());
-        assert!(duplicated.check().is_err(), "欄位重複");
-    }
-
-    #[test]
-    fn load_and_store_round_trip() {
-        let directory = tempfile::tempdir().unwrap();
-        let layout = Layout::of(directory.path());
-        let local = Local::under(&directory.path().join("mac"));
-        let empty = Catalog::load(&layout).unwrap();
-        assert_eq!(empty.seen, None);
-        assert_eq!(sample().store(&layout, &local, None).unwrap(), None);
-        let loaded = Catalog::load(&layout).unwrap();
-        assert_eq!(loaded.catalog, sample());
-        let mut changed = sample();
-        changed.books.clear();
-        let backup = changed.store(&layout, &local, loaded.seen.as_deref()).unwrap().unwrap();
-        assert!(backup.starts_with(local.backups.join(CATALOG_BACKUP_DIR)));
-        assert_eq!(Catalog::load(&layout).unwrap().catalog.books, []);
-        assert!(sample().store(&layout, &local, loaded.seen.as_deref()).is_err(), "讀取後被改過");
-        fs::write(layout.catalog(), r#"{"version": 99}"#).unwrap();
-        assert!(Catalog::load(&layout).is_err());
-    }
+/// 「0.1.8」「v0.1.8」→ [0, 1, 8]；讀不懂時是 None
+fn parse_version(text: &str) -> Option<Vec<u64>> {
+    let text = text.trim().trim_start_matches('v');
+    let core = text.split(['-', '+']).next()?;
+    core.split('.').map(|part| part.parse().ok()).collect()
 }
+
+/// Kobo 上的 Zen 至少是 [`MIN_ZEN`]（讀得懂第 2 版書目）
+pub fn check_zen(layout: &Layout) -> Outcome {
+    let installed = installed_version(&layout.volume);
+    let enough = installed
+        .as_deref()
+        .and_then(parse_version)
+        .zip(parse_version(MIN_ZEN))
+        .is_some_and(|(installed, minimum)| installed >= minimum);
+    if enough {
+        return Ok(());
+    }
+    let found = installed
+        .map_or_else(|| "讀不到 Kobo 上 Zen 的版本".to_owned(), |version| format!("Kobo 上的 Zen 是 {version}"));
+    Err(Problem::Refused(format!(
+        "{found}，要 {MIN_ZEN} 以上才讀得懂新的書目格式；請先用「安裝或更新 Zen」更新，書目沒有變更。"
+    )))
+}
+
+/// 測試用：在假的 Kobo 上放一個讀得懂第 2 版書目的 Zen
+#[cfg(test)]
+pub fn install_zen(volume: &Path, version: &str) {
+    use crate::zen::install::VERSION_FILE;
+    use crate::zen::layout::PROGRAM_RELATIVE;
+    let program = volume.join(PROGRAM_RELATIVE);
+    fs::create_dir_all(&program).unwrap();
+    fs::write(program.join(VERSION_FILE), format!("{version}\n")).unwrap();
+}
+
+#[cfg(test)]
+mod tests;

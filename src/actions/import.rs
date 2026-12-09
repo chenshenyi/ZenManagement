@@ -14,6 +14,7 @@ pub fn import(volume: &Path, files: &[PathBuf], options: &Options, apply: bool) 
     let session = Session::open(volume)?;
     let items = plan(&session, files, options)?;
     let mut output = lines(&items, options);
+    output.extend(session.catalog.upgrade_note());
     if !apply {
         return Ok(Report::preview(output));
     }

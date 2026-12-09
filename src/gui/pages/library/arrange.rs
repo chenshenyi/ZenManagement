@@ -30,7 +30,8 @@ pub fn show(state: &State, globals: &AppState<'_>) {
                 .into_iter()
                 .map(|(value, count)| FilterOption {
                     on: state.filter.has(&field.name, &value),
-                    text: value.into(),
+                    text: order::value_label(&value).into(),
+                    value: value.into(),
                     count: i32::try_from(count).unwrap_or(i32::MAX),
                 })
                 .collect();
@@ -50,7 +51,8 @@ pub fn show(state: &State, globals: &AppState<'_>) {
         .chosen()
         .map(|(field, values)| FilterChip {
             field: field.into(),
-            text: format!("{field}：{}", values.join("、")).into(),
+            text: format!("{field}：{}", values.into_iter().map(order::value_label).collect::<Vec<_>>().join("、"))
+                .into(),
         })
         .collect();
     globals.set_filter_chips(model(chips));

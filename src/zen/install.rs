@@ -16,7 +16,7 @@ use crate::zen::layout::PROGRAM_RELATIVE;
 const DIST_PROGRAM: &str = "zen";
 const DIST_MENU: &str = "nm/zen";
 const MENU_RELATIVE: &str = ".adds/nm/zen";
-const VERSION_FILE: &str = "VERSION";
+pub const VERSION_FILE: &str = "VERSION";
 /// `.kobo/version` 第 6 欄（機型）的結尾：Kobo Sage
 const SAGE_MODEL: &str = "383";
 const VERSION_RELATIVE: &str = ".kobo/version";

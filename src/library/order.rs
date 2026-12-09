@@ -1,5 +1,6 @@
 //! 書庫的排序與篩選，跟 Zen 的書庫頁一樣：依書名、最近閱讀、加入時間、檔名或任一個欄位排序，可反向；
-//! 篩選是每個欄位勾幾個值，同一個欄位符合任一個（OR）、不同欄位都要符合（AND）。
+//! 篩選是每個欄位勾幾個值，同一個欄位符合任一個（OR）、不同欄位都要符合（AND）；空字串 [`UNSET`] 代表「沒有值的書」
+//! （跟 Zen 的 `settings.toml` `[filter]` 一樣）。
 //! 欄位排序時數字照大小、文字照自然順序，多個值用第一個；沒有值的書不論正反都排最後。
 
 use std::cmp::Ordering;
@@ -45,7 +46,18 @@ pub struct Sort {
     pub descending: bool,
 }
 
-/// 每個欄位勾選的值（照顯示的寫法，數字也是文字）；沒有勾選的欄位不放
+/// 篩選條件裡代表「這個欄位沒有值」的值
+pub const UNSET: &str = "";
+/// 「沒有值」在畫面上的寫法
+pub const UNSET_LABEL: &str = "（未設定）";
+
+/// 篩選值給人看的寫法（[`UNSET`] 是「（未設定）」）
+#[must_use]
+pub fn value_label(value: &str) -> &str {
+    if value == UNSET { UNSET_LABEL } else { value }
+}
+
+/// 每個欄位勾選的值（照顯示的寫法，數字也是文字；[`UNSET`] 是沒有值）；沒有勾選的欄位不放
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Filter {
     chosen: BTreeMap<String, BTreeSet<String>>,
@@ -87,11 +99,14 @@ impl Filter {
         self.chosen.retain(|field, _| session.catalog.fields.iter().any(|known| known.name == *field && known.filter));
     }
 
-    /// 每個有勾選的欄位，這本書都有一個值是勾選的
+    /// 每個有勾選的欄位，這本書都有一個值是勾選的（勾了「未設定」時，沒有值的書也算）
     #[must_use]
     pub fn matches(&self, book: &Listed) -> bool {
         self.chosen.iter().all(|(field, chosen)| {
-            book.values.get(field).is_some_and(|values| values.iter().any(|value| chosen.contains(&value.to_string())))
+            book.values.get(field).filter(|values| !values.is_empty()).map_or_else(
+                || chosen.contains(UNSET),
+                |values| values.iter().any(|value| chosen.contains(&value.to_string())),
+            )
         })
     }
 }
@@ -146,11 +161,28 @@ pub fn sort_choices(session: &Session) -> Vec<SortBy> {
         .collect()
 }
 
-/// 某個欄位出現過的值與各有幾本（篩選的選項）；數字欄位照大小，文字照自然順序
+/// 某個欄位的篩選選項與各有幾本：最前面是 [`UNSET`]（沒有值的書，沒有這種書時不列），
+/// 接著是出現過的值；數字欄位照大小，文字照自然順序
 #[must_use]
 pub fn values_of(session: &Session, field: &str) -> Vec<(String, usize)> {
+    filter_options(session, &session.books(), field)
+}
+
+fn filter_options(session: &Session, books: &[Listed], field: &str) -> Vec<(String, usize)> {
+    let unset = books.iter().filter(|book| book.values.get(field).is_none_or(Vec::is_empty)).count();
+    let mut options: Vec<(String, usize)> = Vec::new();
+    if unset > 0 {
+        options.push((UNSET.to_owned(), unset));
+    }
+    options.extend(present_values(session, books, field));
+    options
+}
+
+/// 書庫裡這個欄位已經有的值與各有幾本（篩選的選項、側欄可點選的值）
+#[must_use]
+pub fn present_values(session: &Session, books: &[Listed], field: &str) -> Vec<(String, usize)> {
     let mut counts: BTreeMap<String, (Value, usize)> = BTreeMap::new();
-    for value in session.books().iter().filter_map(|book| book.values.get(field)).flatten() {
+    for value in books.iter().filter_map(|book| book.values.get(field)).flatten() {
         counts.entry(value.to_string()).or_insert_with(|| (value.clone(), 0)).1 += 1;
     }
     let number = session.catalog.fields.iter().any(|known| known.name == field && known.kind == FieldType::Number);
@@ -188,12 +220,11 @@ mod tests {
     }
 
     fn session(opened: &[(&str, u64)]) -> Session {
-        let field =
-            |name: &str, kind| Field { name: name.to_owned(), kind, multiple: true, show: Show::None, filter: true };
+        let field = |name: &str, kind| Field { name: name.to_owned(), kind, show: Show::None, filter: true };
         Session {
             layout: Layout::of(&PathBuf::from("/nowhere")),
             catalog: Catalog {
-                fields: vec![field("書櫃", FieldType::Text), field("集數", FieldType::Number)],
+                fields: vec![field("書櫃", FieldType::Tag), field("集數", FieldType::Number)],
                 ..Catalog::default()
             },
             seen: None,
@@ -251,5 +282,28 @@ mod tests {
         filter.toggle("集數", "2");
         assert!(!filter.has("集數", "2"));
         assert_eq!(filter.chosen().count(), 1, "取消最後一個值時拿掉整個欄位");
+    }
+
+    #[test]
+    fn unset_matches_books_without_a_value() {
+        let session = session(&[]);
+        let mut filter = Filter::default();
+        filter.toggle("集數", UNSET);
+        assert_eq!(files(&arrange(&session, books(), &Sort::default(), &filter)), ["丙.epub"], "只有未設定");
+        filter.toggle("集數", "2");
+        let shown = arrange(&session, books(), &Sort::default(), &filter);
+        assert_eq!(files(&shown), ["丙.epub", "甲.epub"], "未設定或 2（OR）");
+        filter.toggle("書櫃", "小說");
+        assert_eq!(files(&arrange(&session, books(), &Sort::default(), &filter)), ["甲.epub"], "跨欄位 AND");
+        assert_eq!(value_label(UNSET), "（未設定）");
+    }
+
+    #[test]
+    fn options_start_with_unset_only_when_some_book_lacks_a_value() {
+        let session = session(&[]);
+        let options = filter_options(&session, &books(), "集數");
+        assert_eq!(options, [(UNSET.to_owned(), 1), ("2".to_owned(), 1), ("10".to_owned(), 1)]);
+        let shelves = filter_options(&session, &books(), "書櫃");
+        assert_eq!(shelves.first(), Some(&("小說".to_owned(), 2)), "每本都有值：不列未設定");
     }
 }

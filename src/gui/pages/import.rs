@@ -83,7 +83,7 @@ fn values(gui: &Rc<Gui>, rows: &[ValueRow]) -> Vec<(String, String)> {
     rows.iter()
         .filter_map(|row| session.catalog.field(&row.field).map(|field| (field, &row.text)))
         .flat_map(|(field, text)| {
-            split_values(text, field.multiple).into_iter().map(|value| (field.name.clone(), value))
+            split_values(text, field.multiple()).into_iter().map(|value| (field.name.clone(), value))
         })
         .collect()
 }

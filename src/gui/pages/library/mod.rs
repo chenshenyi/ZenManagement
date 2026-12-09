@@ -170,8 +170,8 @@ pub fn save(gui: &Rc<Gui>) {
         let Some(field) = session.catalog.field(&row.field) else {
             continue;
         };
-        let given = split_values(&row.text, field.multiple);
-        let mode = if field.multiple { row_mode(row.mode) } else { Mode::Replace };
+        let given = split_values(&row.text, field.multiple());
+        let mode = if field.multiple() { row_mode(row.mode) } else { Mode::Replace };
         let current: Vec<String> =
             book.values.get(&field.name).into_iter().flatten().map(ToString::to_string).collect();
         let differs = if mode == Mode::Replace { given != current } else { !given.is_empty() };

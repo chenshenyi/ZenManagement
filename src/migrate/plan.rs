@@ -59,27 +59,27 @@ impl Plan {
 
 /// 搬過去的欄位：書名當大字、作者與系列在小字、書櫃不顯示（用來篩選）
 fn wanted_fields(with_series: bool) -> Vec<Field> {
-    let field = |name: &str, kind, multiple, show| Field { name: name.to_owned(), kind, multiple, show, filter: true };
+    let field = |name: &str, kind, show| Field { name: name.to_owned(), kind, show, filter: true };
     let mut fields = vec![
-        field(TITLE_FIELD, FieldType::Text, false, Show::Title),
-        field(AUTHOR_FIELD, FieldType::Text, true, Show::Detail),
-        field(SHELF_FIELD, FieldType::Text, true, Show::None),
+        field(TITLE_FIELD, FieldType::Text, Show::Title),
+        field(AUTHOR_FIELD, FieldType::Tag, Show::Detail),
+        field(SHELF_FIELD, FieldType::Tag, Show::None),
     ];
     if with_series {
-        fields.push(field(SERIES_FIELD, FieldType::Text, false, Show::Detail));
-        fields.push(field(NUMBER_FIELD, FieldType::Number, false, Show::Detail));
+        fields.push(field(SERIES_FIELD, FieldType::Text, Show::Detail));
+        fields.push(field(NUMBER_FIELD, FieldType::Number, Show::Detail));
     }
     fields
 }
 
-/// 書目缺的欄位加上；同名的欄位型別或單複數不同時拒絕（不改使用者定義的欄位）
+/// 書目缺的欄位加上；同名的欄位型別不同時拒絕（不改使用者定義的欄位）
 fn add_fields(catalog: &mut Catalog, wanted: Vec<Field>) -> Outcome<Vec<String>> {
     let mut added = Vec::new();
     for field in wanted {
         match catalog.field(&field.name) {
-            Some(existing) if existing.kind != field.kind || (field.multiple && !existing.multiple) => {
+            Some(existing) if existing.kind != field.kind => {
                 return Err(Problem::Refused(format!(
-                    "Zen 書目已經有「{}」欄位，但型別或能不能多個值跟搬移需要的不同；請先改名或修改這個欄位。",
+                    "Zen 書目已經有「{}」欄位，但型別跟搬移需要的不同；請先改名或修改這個欄位。",
                     field.name
                 )));
             }

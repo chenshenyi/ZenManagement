@@ -3,23 +3,18 @@
 use std::fs;
 
 use super::*;
-use crate::zen::catalog::{Field, FieldType, Show, Value};
+use crate::zen::catalog::{Field, FieldType, MIN_ZEN, Show, Value, install_zen};
 
 #[test]
 fn imports_with_values_and_skips_known_books() {
     let root = tempfile::tempdir().unwrap();
     let volume = root.path().join("volume");
     fs::create_dir_all(volume.join(".kobo")).unwrap();
+    install_zen(&volume, MIN_ZEN);
     let local = Local::under(&root.path().join("mac"));
     let session = Session::open(&volume).unwrap();
     let mut catalog = session.catalog.clone();
-    catalog.fields.push(Field {
-        name: "書櫃".to_owned(),
-        kind: FieldType::Text,
-        multiple: true,
-        show: Show::None,
-        filter: true,
-    });
+    catalog.fields.push(Field { name: "書櫃".to_owned(), kind: FieldType::Tag, show: Show::None, filter: true });
     session.save(&catalog, &local).unwrap();
 
     let inbox = root.path().join("inbox");

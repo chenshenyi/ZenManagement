@@ -1,12 +1,11 @@
-// 側欄的標籤式編輯：目前的值一個一個標籤（點了拿掉），下面是書庫裡這個欄位已有的值與本數（點了加上；單一值的欄位是取代）
+// 側欄的標籤式編輯（可篩選的欄位）。單本：書庫裡這個欄位所有的值放在一起，這本書有的亮起來，點了直接存檔；
+// 批次：勾選的書都有的值（亮起來，點了每本都拿掉）與書庫裡其他已有的值附本數（點了每本都加上或取代），先預覽再確認
 
-import { Theme } from "theme.slint";
 import { Chip } from "widgets.slint";
 import { AppState, ChipLine } from "state.slint";
 
 export component ChipPicker inherits VerticalLayout {
     in property <string> field;
-    in property <bool> multiple;
     in property <[ChipLine]> chips;
     in property <[ChipLine]> choices;
     // 批次編輯：改勾選的書；否則改選到的那本
@@ -18,15 +17,10 @@ export component ChipPicker inherits VerticalLayout {
         for item in line.items: Chip {
             text: item.text;
             trailing: item.trailing;
-            active: true;
-            accessible-label: "拿掉「\{item.text}」";
-            clicked => { AppState.value-chip(root.field, item.value, true, root.batch); }
+            active: item.active;
+            accessible-label: item.active ? "拿掉「\{item.text}」" : "加上「\{item.text}」";
+            clicked => { AppState.value-chip(root.field, item.value, item.active, root.batch); }
         }
-    }
-    if root.choices.length > 0: Text {
-        text: root.multiple ? "書庫裡已有的值（點了加上）" : "書庫裡已有的值（點了取代）";
-        color: Theme.tertiary;
-        font-size: Theme.font-small;
     }
     for line in root.choices: HorizontalLayout {
         spacing: 6px;

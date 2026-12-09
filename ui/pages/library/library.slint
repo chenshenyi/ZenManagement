@@ -1,5 +1,5 @@
 // 書庫：搜尋、排序（可反向）與篩選（跟 Zen 一樣）、書的清單；右邊（側欄）改選到的書的值或整理它的書籤與跳轉標記
-// （勾選兩本以上時是批次編輯）、修復掃描與重新產生小說；移除勾選的書
+// （勾選兩本以上時是批次編輯）、修復掃描與優化格式；移除勾選的書
 
 import { ListView, ScrollView } from "std-widgets.slint";
 import { Theme } from "../../theme.slint";
@@ -68,7 +68,7 @@ component DetailTab inherits ActionButton {
     }
 }
 
-// 側欄裡處理書檔的按鈕：只列適用的（PDF 修復掃描、EPUB 重新產生小說）；有勾選時處理勾選的書
+// 側欄底下處理書檔的按鈕：只列適用的（PDF 修復掃描、EPUB 優化格式）；有勾選時處理勾選的書
 component BookTools inherits HorizontalLayout {
     alignment: start;
     spacing: 8px;
@@ -78,7 +78,7 @@ component BookTools inherits HorizontalLayout {
         clicked => { AppState.repair-books(); }
     }
     if AppState.can-rebuild: ActionButton {
-        text: root.scope == "" ? "重新產生小說…" : "重新產生\{root.scope}…";
+        text: root.scope == "" ? "優化格式" : "優化\{root.scope}的格式";
         clicked => { AppState.rebuild-books(); }
     }
 }
@@ -180,17 +180,19 @@ export component LibraryPage inherits HorizontalLayout {
             spacing: 12px;
             SectionTitle { text: "批次編輯 \{AppState.checked-count} 本"; }
             Caption { text: "每個欄位選怎麼改；「不改」的欄位不動，已經是這個值的書略過。全部一次寫入，任何一本不行就整批不改。"; }
-            if AppState.can-repair || AppState.can-rebuild: BookTools { }
             ScrollView {
                 vertical-stretch: 1;
-                BatchEditor {
+                // 內容高度要明講，不然捲動範圍是 0（內容被裁掉卻捲不動）
+                viewport-height: batch-editor.preferred-height;
+                batch-editor := BatchEditor {
                     width: parent.width - 12px;
                     rows <=> AppState.batch-values;
                 }
             }
             HorizontalLayout {
-                alignment: end;
                 spacing: 10px;
+                if AppState.can-repair || AppState.can-rebuild: BookTools { }
+                Rectangle { horizontal-stretch: 1; }
                 ActionButton {
                     text: "重設";
                     clicked => { AppState.batch-revert(); }
@@ -210,12 +212,6 @@ export component LibraryPage inherits HorizontalLayout {
         if AppState.checked-count < 2 && AppState.has-selection: VerticalLayout {
             padding: 18px;
             spacing: 12px;
-            SectionTitle {
-                text: AppState.selected-title;
-                wrap: word-wrap;
-            }
-            Caption { text: AppState.selected-file; }
-            if AppState.can-repair || AppState.can-rebuild: BookTools { }
             HorizontalLayout {
                 alignment: start;
                 spacing: 6px;
@@ -230,7 +226,9 @@ export component LibraryPage inherits HorizontalLayout {
             }
             if AppState.detail-tab == 1: ScrollView {
                 vertical-stretch: 1;
-                MarkList {
+                // 內容高度要明講，不然捲動範圍是 0（內容被裁掉卻捲不動）
+                viewport-height: mark-list.preferred-height;
+                mark-list := MarkList {
                     width: parent.width - 12px;
                     rows <=> AppState.book-marks;
                 }
@@ -252,16 +250,19 @@ export component LibraryPage inherits HorizontalLayout {
             }
             if AppState.detail-tab == 0: ScrollView {
                 vertical-stretch: 1;
-                ValueEditor {
+                // 內容高度要明講，不然捲動範圍是 0（內容被裁掉卻捲不動）
+                viewport-height: value-editor.preferred-height;
+                value-editor := ValueEditor {
                     width: parent.width - 12px;
                     modes: true;
                     rows <=> AppState.book-values;
                 }
             }
-            if AppState.detail-tab == 0: Caption { text: "可多個的欄位用「、」或逗號分隔，可選取代、加上或拿掉；取代時清空就是拿掉全部。"; }
+            if AppState.detail-tab == 0: Caption { text: "標籤欄位用「、」或逗號分隔，可選取代、加上或拿掉；下面的標籤點了直接存檔。"; }
             if AppState.detail-tab == 0: HorizontalLayout {
-                alignment: end;
                 spacing: 10px;
+                if AppState.can-repair || AppState.can-rebuild: BookTools { }
+                Rectangle { horizontal-stretch: 1; }
                 ActionButton {
                     text: "還原";
                     clicked => { AppState.revert-book(); }

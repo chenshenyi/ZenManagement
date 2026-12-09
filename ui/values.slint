@@ -32,9 +32,7 @@ export component ValueEditor inherits VerticalLayout {
         }
         ChipPicker {
             field: row.field;
-            multiple: row.multiple;
             chips: row.chips;
-            choices: row.choices;
         }
     }
     if root.rows.length == 0: Text {

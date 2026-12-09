@@ -1,5 +1,8 @@
-//! 側欄的標籤式編輯：可篩選的欄位以標籤列出目前的值（點了拿掉），下面列出書庫裡這個欄位已經有的值與本數
-//! （點了加上；文字、數字欄位是取代）。每次點選都經 `actions::library::edit`（同 `set`／`set-batch`），先預覽再確認。
+//! 側欄的標籤式編輯（可篩選的欄位）。
+//! - 單本：書庫裡這個欄位所有的值放在一起，這本書有的亮起來；點了直接存檔（有就拿掉，沒有就加上；文字、數字欄位是取代）。
+//! - 批次：勾選的書都有的值（點了每本都拿掉）與書庫裡其他已有的值附本數（點了每本都加上或取代），先預覽再確認。
+//!
+//! 兩者都經 `actions::library::edit`（同 `set`／`set-batch`）。
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -43,14 +46,31 @@ fn lines(items: Vec<ValueChoice>) -> ModelRc<ChipLine> {
     model(lines.into_iter().map(|line| ChipLine { items: model(line) }).collect())
 }
 
-/// 目前的值（`current`）與書庫裡其他已有的值；不可篩選的欄位兩個都是空的
+/// 單本：書庫裡這個欄位所有的值（照 `present_values` 的順序），`current` 裡的亮起來；不可篩選的欄位是空的
+pub fn toggles(session: &Session, field: &str, current: &[String]) -> ModelRc<ChipLine> {
+    if !session.catalog.field(field).is_some_and(|known| known.filter) {
+        return model(Vec::new());
+    }
+    let items = present_values(session, &session.books(), field)
+        .into_iter()
+        .map(|(value, _)| ValueChoice {
+            text: value.as_str().into(),
+            active: current.contains(&value),
+            value: value.into(),
+            trailing: "".into(),
+        })
+        .collect();
+    lines(items)
+}
+
+/// 批次：勾選的書都有的值（`current`）與書庫裡其他已有的值附本數；不可篩選的欄位兩個都是空的
 pub fn rows(session: &Session, field: &str, current: &[String]) -> (ModelRc<ChipLine>, ModelRc<ChipLine>) {
     if !session.catalog.field(field).is_some_and(|known| known.filter) {
         return (model(Vec::new()), model(Vec::new()));
     }
     let chips = current
         .iter()
-        .map(|value| ValueChoice { text: value.into(), value: value.into(), trailing: "×".into() })
+        .map(|value| ValueChoice { text: value.into(), value: value.into(), trailing: "×".into(), active: true })
         .collect();
     let choices = present_values(session, &session.books(), field)
         .into_iter()
@@ -59,6 +79,7 @@ pub fn rows(session: &Session, field: &str, current: &[String]) -> (ModelRc<Chip
             text: value.as_str().into(),
             value: value.into(),
             trailing: count.to_string().into(),
+            active: false,
         })
         .collect();
     (lines(chips), lines(choices))
@@ -78,7 +99,8 @@ pub fn shared_values(state: &State, field: &str) -> Vec<String> {
     shared.unwrap_or_default()
 }
 
-/// 點了標籤：`remove` 是拿掉這個值，否則加上（文字、數字欄位是取代）；`batch` 時改勾選的書，否則改選到的那本
+/// 點了標籤：`remove` 是拿掉這個值，否則加上（文字、數字欄位是取代）。
+/// `batch` 時改勾選的書（先預覽再確認）；否則改選到的那本，直接存檔（沒有確認框，失敗時顯示原因）
 pub fn pick(gui: &Rc<Gui>, field: &str, value: &str, remove: bool, batch: bool) {
     let state = gui.state.borrow();
     let Some(definition) = state.session.as_ref().and_then(|session| session.catalog.field(field)) else { return };
@@ -88,16 +110,26 @@ pub fn pick(gui: &Rc<Gui>, field: &str, value: &str, remove: bool, batch: bool) 
         (false, false) => Mode::Replace,
     };
     let changes = vec![BatchChange { field: field.to_owned(), mode, values: vec![value.to_owned()] }];
-    let request = if batch {
-        Edit::SetBatch { books: state.checked.iter().cloned().collect(), changes }
-    } else {
-        let Some(book) = state.selected.clone() else { return };
-        Edit::SetValues { book, changes }
-    };
     let volume = state.volume.clone();
+    if batch {
+        let request = Edit::SetBatch { books: state.checked.iter().cloned().collect(), changes };
+        drop(state);
+        let title = if remove { "拿掉值" } else { "設定值" };
+        gui.propose(title, "套用", false, Arc::new(move |apply| edit(&volume, &request, apply)));
+        return;
+    }
+    let Some(book) = state.selected.clone() else { return };
     drop(state);
-    let title = if remove { "拿掉值" } else { "設定值" };
-    gui.propose(title, "套用", false, Arc::new(move |apply| edit(&volume, &request, apply)));
+    let request = Edit::SetValues { book, changes };
+    gui.spawn(
+        move || edit(&volume, &request, true),
+        |gui, result| {
+            if let Err(problem) = result {
+                gui.show_error("沒有存檔", problem.message());
+            }
+            gui.reload();
+        },
+    );
 }
 
 #[cfg(test)]
@@ -105,7 +137,7 @@ mod tests {
     use super::*;
 
     fn choice(text: &str) -> ValueChoice {
-        ValueChoice { text: text.into(), value: text.into(), trailing: "1".into() }
+        ValueChoice { text: text.into(), value: text.into(), trailing: "1".into(), active: false }
     }
 
     #[test]

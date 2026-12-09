@@ -30,7 +30,7 @@ const MIN_COVERAGE: f64 = 0.3;
 /// 整條線的高低差小於這麼多像素時畫成水平
 const LEVEL_DRIFT: f64 = 1.5;
 /// 重畫前擦白的範圍比線的上下緣多幾個像素
-const CLEAR_MARGIN: f64 = 2.0;
+const CLEAR_MARGIN: f64 = 1.0;
 /// 直向連續暗像素比線粗多不超過這麼多才算細的橫向筆畫
 const THIN_EXTRA: usize = 2;
 
@@ -158,10 +158,10 @@ impl Page<'_> {
     }
 }
 
-/// 相連（八方向）的暗像素塊：每塊的上下範圍
+/// 相連（八方向）的暗像素塊：每塊的上下範圍與寬度
 struct Blobs {
     labels: Vec<u32>,
-    extents: Vec<(usize, usize)>,
+    extents: Vec<(usize, usize, usize)>,
 }
 
 impl Blobs {
@@ -177,7 +177,7 @@ impl Blobs {
                 continue;
             }
             let label = u32::try_from(extents.len()).unwrap_or(u32::MAX - 1);
-            let (mut top, mut bottom) = (usize::MAX, 0);
+            let (mut top, mut bottom, mut left, mut right) = (usize::MAX, 0, usize::MAX, 0);
             stack.push(start);
             if let Some(cell) = labels.get_mut(start) {
                 *cell = label;
@@ -186,6 +186,8 @@ impl Blobs {
                 let (x, y) = (index % width, index.div_euclid(width));
                 top = top.min(y);
                 bottom = bottom.max(y);
+                left = left.min(x);
+                right = right.max(x);
                 for near_y in y.saturating_sub(1)..=(y + 1).min(height - 1) {
                     for near_x in x.saturating_sub(1)..=(x + 1).min(width - 1) {
                         let near = near_y * width + near_x;
@@ -198,13 +200,13 @@ impl Blobs {
                     }
                 }
             }
-            extents.push((top, bottom));
+            extents.push((top, bottom, right + 1 - left));
         }
         Self { labels, extents }
     }
 
-    /// 這個像素所在的塊的上下範圍（亮的是 None）
-    fn extent(&self, index: usize) -> Option<(usize, usize)> {
+    /// 這個像素所在的塊的上下範圍與寬度（亮的是 None）
+    fn extent(&self, index: usize) -> Option<(usize, usize, usize)> {
         let label = usize::try_from(*self.labels.get(index)?).ok()?;
         self.extents.get(label).copied()
     }
@@ -283,20 +285,23 @@ fn redraw(page: &mut Page<'_>, (runs, blobs): (&[usize], &Blobs), staff: &Staff,
         let (upper, lower) = (center - half, center + half);
         let first = to_index(upper.floor(), page.height - 1);
         let last = to_index(lower.ceil() - 1.0, page.height - 1);
-        // 擦白的範圍：中心上下多 `CLEAR_MARGIN` 個像素（階梯錯開的部分）；只有線經過的欄才擦
+        // 擦白的範圍：中心上下多 `CLEAR_MARGIN` 個像素（階梯錯開的部分）。只有線經過的欄才擦：
+        // 範圍裡每段直向的暗像素都在範圍內、而且不比線粗多兩個像素（階梯重疊處）；
+        // 橫樑、連結線貼著譜線時疊起來比較高，不擦
         let top = to_index(upper.floor() - CLEAR_MARGIN, page.height - 1);
         let bottom = to_index(lower.ceil() + CLEAR_MARGIN - 1.0, page.height - 1);
         let pure = (top..=bottom).filter(|y| page.dark(x, *y)).all(|y| {
             let (run_top, run_bottom) = page.vertical_run(x, y);
-            run_top + 1 >= top && run_bottom <= bottom + 1
+            run_top >= top && run_bottom <= bottom && run_bottom - run_top <= staff.thickness + 1
         });
         // 擦白：只有線經過的欄，水平連續至少一格間距的暗像素（譜線錯開的階梯；譜號、升降記號的細筆畫不擦），
-        // 以及整塊都在擦白範圍裡的碎點（斷斷續續的線）
+        // 以及整塊都在擦白範圍裡、比一格間距短的碎點（斷斷續續的線；掃描斷開的連結線比較長，不擦）
         for y in top..=bottom {
             let index = y * page.width + x;
             let long = pure && runs.get(index).is_some_and(|run| *run >= min_run);
-            let speck =
-                blobs.extent(index).is_some_and(|(blob_top, blob_bottom)| blob_top >= top && blob_bottom <= bottom);
+            let speck = blobs.extent(index).is_some_and(|(blob_top, blob_bottom, blob_width)| {
+                blob_top >= top && blob_bottom <= bottom && blob_width < min_run
+            });
             if long || speck {
                 page.set(x, y, u8::MAX);
             }

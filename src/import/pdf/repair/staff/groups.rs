@@ -3,6 +3,7 @@
 //! 只量到三條、其他兩條只剩點點的譜表，靠五條線一起對位也找得回來；音符的連結線、橫樑不會剛好等距排成五條。
 
 use core::cmp::Ordering;
+use core::ops::Range;
 
 use super::{Line, Page, to_f64, to_index};
 
@@ -25,6 +26,10 @@ const STEPS: usize = 60;
 const SEGMENT: usize = 48;
 /// 每段的偏移最多是間距的幾倍
 const MAX_OFFSET: f64 = 0.3;
+/// 每條線自己的偏移最多是間距的幾倍
+const MAX_OWN_OFFSET: f64 = 0.2;
+/// 每條線自己的偏移平滑時前後各看幾段（貼著掃描的線走，擦白的範圍才能窄，不會擦到旁邊的連結線）
+const OWN_SMOOTHING: usize = 1;
 /// 偏移平滑時前後各看幾段
 const SMOOTHING: usize = 4;
 /// 一條線在整個譜表範圍至少這麼多比例的欄有細的橫向暗像素才畫（沒有時是真的沒有線）
@@ -40,8 +45,10 @@ pub struct Staff {
     pub thickness: usize,
     pub left: usize,
     pub right: usize,
-    /// 每段的上下偏移
+    /// 每段五條線一起的上下偏移
     offsets: Vec<f64>,
+    /// 每條線自己每段再多的偏移（掃描的線距不完全相等）
+    own: Vec<Vec<f64>>,
     /// 要畫的線（0 是最上面）
     pub lines: Vec<usize>,
 }
@@ -56,9 +63,13 @@ impl Staff {
         let position = (to_f64(x.saturating_sub(self.left)) / to_f64(SEGMENT) - 0.5).max(0.0);
         let index = to_index(position.floor(), usize::MAX);
         let fraction = position - position.floor();
-        let at =
-            |segment: usize| self.offsets.get(segment).or_else(|| self.offsets.last()).copied().unwrap_or_default();
-        let offset = (at(index + 1) - at(index)).mul_add(fraction, at(index));
+        let empty = Vec::new();
+        let own = self.own.get(line).unwrap_or(&empty);
+        let at = |values: &Vec<f64>, segment: usize| {
+            values.get(segment).or_else(|| values.last()).copied().unwrap_or_default()
+        };
+        let both = |segment: usize| at(&self.offsets, segment) + at(own, segment);
+        let offset = (both(index + 1) - both(index)).mul_add(fraction, both(index));
         let base = self.spacing.mul_add(to_f64(line), self.top);
         self.slope.mul_add(to_f64(x) - self.middle, base) + offset
     }
@@ -129,6 +140,24 @@ fn evidence(
         .count()
 }
 
+/// `rows(x)` 上下 `half` 內細的橫向暗像素數（`left..=right`）：越靠近線的中心越多
+fn ink(
+    thin: &[bool],
+    (width, height): (usize, usize),
+    rows: impl Fn(usize) -> f64,
+    half: f64,
+    (left, right): (usize, usize),
+) -> usize {
+    (left..=right)
+        .map(|x| {
+            let center = rows(x);
+            let top = to_index(center - half, height - 1);
+            let bottom = to_index(center + half, height - 1);
+            (top..=bottom).filter(|y| thin.get(y * width + x).copied().unwrap_or_default()).count()
+        })
+        .sum()
+}
+
 /// 用量到的線與細的橫向暗像素找出譜表
 pub fn staves(page: &Page<'_>, lines: &[Line], thin: &[bool]) -> Vec<Staff> {
     let middle = to_f64(page.width) / 2.0;
@@ -195,15 +224,12 @@ fn profile(
 /// 投影上五條等距的線蓋到最多的位置（第一條線的列）與間距
 fn template(counts: &[usize], first: usize, spacing: f64) -> (f64, f64) {
     let rows = counts.len().max(1);
-    // 線粗一兩個像素、位置是小數：每列取上下一列內最多的，再線性內插
+    // 位置是小數：投影先以 1:2:1 平滑（峰在線的中心），再線性內插
     let widened: Vec<f64> = (0..rows)
         .map(|row| {
-            to_f64(
-                (row.saturating_sub(1)..=(row + 1).min(rows - 1))
-                    .filter_map(|other| counts.get(other).copied())
-                    .max()
-                    .unwrap_or_default(),
-            )
+            let at = |other: usize| to_f64(counts.get(other).copied().unwrap_or_default());
+            let (above, below) = (at(row.saturating_sub(1)), at((row + 1).min(rows - 1)));
+            at(row).mul_add(2.0, above + below) / 4.0
         })
         .collect();
     let at = |row: f64| -> f64 {
@@ -265,9 +291,13 @@ fn fit(
         left,
         right,
         offsets: Vec::new(),
+        own: Vec::new(),
         lines: Vec::new(),
     };
-    staff.offsets = offsets(&staff, thin, width, height, half);
+    staff.offsets = offsets(&staff, (thin, width, height), half, (0..STAFF_LINES, MAX_OFFSET, SMOOTHING));
+    staff.own = (0..STAFF_LINES)
+        .map(|line| offsets(&staff, (thin, width, height), half, (line..line + 1, MAX_OWN_OFFSET, OWN_SMOOTHING)))
+        .collect();
     let span = to_f64(right + 1 - left);
     staff.lines = (0..STAFF_LINES)
         .filter(|slot| {
@@ -278,9 +308,14 @@ fn fit(
     Some(staff)
 }
 
-/// 每段五條線一起的上下偏移（細的橫向暗像素最多的位置），前後平滑
-fn offsets(staff: &Staff, thin: &[bool], width: usize, height: usize, half: f64) -> Vec<f64> {
-    let limit = staff.spacing * MAX_OFFSET;
+/// 每段 `lines` 這幾條線一起的上下偏移（細的橫向暗像素最多的位置，最多間距的 `ratio` 倍），前後平滑
+fn offsets(
+    staff: &Staff,
+    (thin, width, height): (&[bool], usize, usize),
+    half: f64,
+    (lines, ratio, smoothing): (Range<usize>, f64, usize),
+) -> Vec<f64> {
+    let limit = staff.spacing * ratio;
     let steps = to_index(limit * 2.0, usize::MAX);
     let mut raw: Vec<(f64, usize)> = Vec::new();
     let mut start = staff.left;
@@ -289,9 +324,10 @@ fn offsets(staff: &Staff, thin: &[bool], width: usize, height: usize, half: f64)
         let best = (0..=steps * 2)
             .map(|step| to_f64(step) / 2.0 - limit)
             .map(|offset| {
-                let total: usize = (0..STAFF_LINES)
+                let total: usize = lines
+                    .clone()
                     .map(|line| {
-                        evidence(thin, width, height, |x| staff.center(line, x) + offset, half / 2.0, (start, end))
+                        ink(thin, (width, height), |x| staff.center(line, x) + offset, half / 2.0, (start, end))
                     })
                     .sum();
                 (offset, total)
@@ -308,7 +344,7 @@ fn offsets(staff: &Staff, thin: &[bool], width: usize, height: usize, half: f64)
     (0..raw.len())
         .map(|index| {
             let window =
-                raw.get(index.saturating_sub(SMOOTHING)..(index + SMOOTHING + 1).min(raw.len())).unwrap_or_default();
+                raw.get(index.saturating_sub(smoothing)..(index + smoothing + 1).min(raw.len())).unwrap_or_default();
             let weight: usize = window.iter().map(|(_, total)| *total).sum();
             if weight == 0 {
                 0.0

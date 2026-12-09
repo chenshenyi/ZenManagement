@@ -12,6 +12,7 @@ use crate::gui::ui::{DialogKind, InfoRow};
 use crate::paths::Local;
 use crate::problem::Problem;
 use crate::zen::install::{bundled_dist, dist_version, installed_version};
+use crate::zen::release::{self, Source};
 
 const UNKNOWN: &str = "（不知道）";
 
@@ -31,7 +32,8 @@ pub fn refresh(gui: &Rc<Gui>) {
     );
     globals.set_zen_installed(installed.into());
     globals.set_zen_bundled(bundled.into());
-    globals.set_can_install(dist.is_some());
+    // 安裝預設下載最新的 release，沒有內建的發佈檔也能裝
+    globals.set_can_install(true);
     let rows: Vec<InfoRow> = locations(&volume)
         .unwrap_or_default()
         .into_iter()
@@ -40,12 +42,21 @@ pub fn refresh(gui: &Rc<Gui>) {
     globals.set_locations(model(rows));
 }
 
+/// 先在背景下載最新的 Zen（下載不到改用 app 內建的），再預覽、確認後安裝
 pub fn install(gui: &Rc<Gui>) {
-    let Some(dist) = bundled_dist() else {
-        return;
-    };
+    const TITLE: &str = "安裝 Zen";
     let volume = gui.volume();
-    gui.propose("安裝 Zen", "安裝", false, Arc::new(move |apply| actions::install_zen(&volume, &dist, apply)));
+    gui.show(DialogKind::Busy, "下載最新的 Zen…", &[]);
+    gui.spawn(
+        || release::prepare(Source::Latest { fallback: true }),
+        move |gui, prepared| match prepared {
+            Ok(zen) => {
+                let zen = Arc::new(zen);
+                gui.propose(TITLE, "安裝", false, Arc::new(move |apply| actions::install_zen(&volume, &zen, apply)));
+            }
+            Err(problem) => gui.show_error(TITLE, problem.message()),
+        },
+    );
 }
 
 pub fn migrate(gui: &Rc<Gui>) {

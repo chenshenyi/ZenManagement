@@ -41,7 +41,7 @@
 
 ## Kobo
 
-- Zen：Kobo 上與 app 帶的版本，「安裝或更新 Zen…」（同 `install-zen`，用 app 內建的發佈檔；從 `cargo run` 開時沒有）。
+- Zen：Kobo 上與 app 帶的版本，「安裝或更新 Zen…」（同 `install-zen`）：先在背景下載最新的 release，下載不到時改用 app 內建的（預覽第一行寫來源與下載失敗的原因；從 `cargo run` 開時沒有內建的，下載不到就失敗），再預覽、確認後安裝。
 - 從 Kobo 原廠書庫搬移（同 `migrate`；勾「保留 Kobo 的書櫃」等於 `--keep-shelves`）。
 - 清理（同 `clean`）。
 - 檔案位置（同 `paths`），「在 Finder 顯示備份」。

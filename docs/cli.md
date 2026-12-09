@@ -131,8 +131,13 @@
 
 ## install-zen：安裝或更新 Zen
 
-`install-zen [--from <發佈檔>]`：發佈檔是 Zen repo `mise run build` 產生的 `target/zen-dist`（`zen/` 與 `nm/zen`）；
-從 .app 執行時用 .app 內建的（`Contents/Resources/zen-dist`，打包時放進去），命令列沒有內建的要帶 `--from`。
+`install-zen [--from <發佈檔> | --bundled]`：預設用系統的 `curl` 下載 Zen 最新的 GitHub release 附的 `zen-dist.tar.gz`
+（`https://github.com/chenshenyi/Zen/releases/latest/download/zen-dist.tar.gz`；Zen 的 `mise run release` 產生，檔名固定），
+`tar` 解開到暫存目錄，用完刪掉。環境變數 `ZEN_RELEASE_URL` 可以換網址（測試用，`file://` 也可以）。下載不到時 exit 1，不改用內建的。
+`--from` 用 Zen repo `mise run build` 產生的 `target/zen-dist`（`zen/` 與 `nm/zen`）；`--bundled` 用 .app 內建的
+（`Contents/Resources/zen-dist`，打包時放進去）。
+
+- 預覽第一行是來源：「最新的 release（版本 commit）」、「app 內建的（…）」或指定的資料夾。
 
 - 只裝在 Kobo Sage（`.kobo/version` 第 6 欄結尾是 `383`）、而且裝了 NickelMenu（有 `.adds/nm`）的 Kobo；否則 exit 3。
 - `zen/` 的檔複製到 `.adds/zen/`、`nm/zen` 複製到 `.adds/nm/zen`；跟 Kobo 上相同的檔不複製。只新增或覆蓋，不刪 Kobo 上任何東西；

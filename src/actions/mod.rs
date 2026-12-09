@@ -6,7 +6,7 @@ pub mod library;
 pub mod screensaver;
 pub mod settings;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::device::database::EJECT_NOTICE;
 use crate::device::eject::{EJECTED_NOTICE, eject, interrupted_leftovers, interrupted_lines};
@@ -17,6 +17,7 @@ use crate::paths::{Local, display};
 use crate::problem::{Outcome, Problem};
 use crate::zen::install;
 use crate::zen::layout::Layout;
+use crate::zen::release::ZenDist;
 
 const KOBO_FOLDER: &str = ".kobo";
 
@@ -60,19 +61,11 @@ pub fn migrate(volume: &Path, delete_shelves: bool, apply: bool) -> Outcome<Repo
     Ok(Report::done(lines))
 }
 
-/// 找 Zen 的發佈檔：指定的、或 .app 內建的
-pub fn zen_dist(from: Option<&Path>) -> Outcome<PathBuf> {
-    from.map(Path::to_path_buf).or_else(install::bundled_dist).ok_or_else(|| {
-        Problem::Usage(
-            "找不到 Zen 的發佈檔：用 --from 指定（在 Zen repo 跑 mise run build 產生 target/zen-dist）。".to_owned(),
-        )
-    })
-}
-
 /// 安裝或更新 Kobo 上的 Zen
-pub fn install_zen(volume: &Path, dist: &Path, apply: bool) -> Outcome<Report> {
-    let plan = install::plan(volume, dist)?;
-    let mut lines = install::lines(&plan);
+pub fn install_zen(volume: &Path, zen: &ZenDist, apply: bool) -> Outcome<Report> {
+    let plan = install::plan(volume, &zen.dist)?;
+    let mut lines = vec![format!("來源：{}", zen.source)];
+    lines.extend(install::lines(&plan));
     if plan.is_current() || !apply {
         return Ok(Report { lines, pending: !plan.is_current() });
     }

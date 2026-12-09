@@ -16,6 +16,7 @@ use crate::actions::{self, Report};
 use crate::device::layout::DEFAULT_VOLUME;
 use crate::gui;
 use crate::problem::{Outcome, Problem};
+use crate::zen::release::{self, Source};
 
 const ABOUT: &str = "管理 Kobo 上的 Zen 閱讀器（Kobo 以 USB 連線、掛載成磁碟時使用）";
 const AFTER_HELP: &str = "每個子命令都接受 --volume（預設 /Volumes/KOBOeReader）。\n\
@@ -72,9 +73,12 @@ enum Command {
     InstallZen {
         #[command(flatten)]
         volume: Volume,
-        /// Zen 的發佈檔（Zen repo 的 target/zen-dist）；從 .app 執行時用內建的
-        #[arg(long)]
+        /// 用這個發佈檔（Zen repo 的 target/zen-dist），不下載
+        #[arg(long, conflicts_with = "bundled")]
         from: Option<PathBuf>,
+        /// 用 .app 內建的發佈檔，不下載（預設下載 Zen 最新的 GitHub release）
+        #[arg(long)]
+        bundled: bool,
         /// 真的執行
         #[arg(long)]
         apply: bool,
@@ -134,8 +138,13 @@ pub fn run(cli: &Cli) -> Outcome {
         Command::Remove(args) => library::remove_books(args),
         Command::Screensaver(args) => screensaver::run(args),
         Command::Settings(args) => settings::run(args),
-        Command::InstallZen { volume, from, apply } => {
-            print_report(actions::install_zen(&volume.volume, &actions::zen_dist(from.as_deref())?, *apply))
+        Command::InstallZen { volume, from, bundled, apply } => {
+            let source = match (from, bundled) {
+                (Some(folder), _) => Source::Folder(folder.clone()),
+                (None, true) => Source::Bundled,
+                (None, false) => Source::Latest { fallback: false },
+            };
+            print_report(actions::install_zen(&volume.volume, &release::prepare(source)?, *apply))
         }
         Command::Clean { volume, apply } => print_report(actions::clean(&volume.volume, *apply)),
         Command::Eject { volume, ignore_interrupted } => eject_kobo(&volume.volume, *ignore_interrupted),

@@ -20,6 +20,7 @@ use crate::zen::layout::Layout;
 use crate::zen::nickelmenu::{self, State as MenuState};
 use crate::zen::release::ZenDist;
 
+/// Kobo 的系統資料夾：有它才是 Kobo
 const KOBO_FOLDER: &str = ".kobo";
 
 /// 動作的結果：預覽時 `pending` 表示有東西可以執行（命令列加上「加上 --apply 執行」，視窗才顯示確認鈕）

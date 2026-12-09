@@ -5,6 +5,8 @@ use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use rfd::FileDialog;
+
 use super::model;
 use crate::actions::{self, Report, eject_kobo, eject_warning, locations};
 use crate::gui::shell::{Gui, Work};
@@ -16,6 +18,7 @@ use crate::zen::nickelmenu;
 use crate::zen::release::{self, Source};
 
 const UNKNOWN: &str = "（不知道）";
+const INSTALL_TITLE: &str = "安裝 Zen";
 
 pub fn refresh(gui: &Rc<Gui>) {
     let volume = gui.volume();
@@ -35,8 +38,7 @@ pub fn refresh(gui: &Rc<Gui>) {
     let menu = if connected { nickelmenu::describe(nickelmenu::state(&volume)) } else { UNKNOWN.to_owned() };
     globals.set_nickel_menu(menu.into());
     globals.set_zen_bundled(bundled.into());
-    // 安裝預設下載最新的 release，沒有內建的發佈檔也能裝
-    globals.set_can_install(true);
+    globals.set_has_bundled(dist.is_some());
     let rows: Vec<InfoRow> = locations(&volume)
         .unwrap_or_default()
         .into_iter()
@@ -45,19 +47,37 @@ pub fn refresh(gui: &Rc<Gui>) {
     globals.set_locations(model(rows));
 }
 
-/// 先在背景下載最新的 Zen（下載不到改用 app 內建的），再預覽、確認後安裝
+/// 照選的來源準備發佈檔（下載在背景做；選資料夾時先開選擇視窗），再預覽、確認後安裝
 pub fn install(gui: &Rc<Gui>) {
-    const TITLE: &str = "安裝 Zen";
+    let source = match gui.globals().get_zen_source() {
+        1 => Source::Bundled,
+        2 => {
+            let Some(folder) = FileDialog::new().set_title("選 Zen 的發佈檔資料夾（target/zen-dist）").pick_folder()
+            else {
+                return;
+            };
+            Source::Folder(folder)
+        }
+        // 下載不到時改用 app 內建的（CLI 的預設不改用）
+        _ => Source::Latest { fallback: true },
+    };
+    if matches!(source, Source::Latest { .. }) {
+        gui.show(DialogKind::Busy, "下載最新的 Zen…", &[]);
+    }
     let volume = gui.volume();
-    gui.show(DialogKind::Busy, "下載最新的 Zen…", &[]);
     gui.spawn(
-        || release::prepare(Source::Latest { fallback: true }),
+        move || release::prepare(source),
         move |gui, prepared| match prepared {
             Ok(zen) => {
                 let zen = Arc::new(zen);
-                gui.propose(TITLE, "安裝", false, Arc::new(move |apply| actions::install_zen(&volume, &zen, apply)));
+                gui.propose(
+                    INSTALL_TITLE,
+                    "安裝",
+                    false,
+                    Arc::new(move |apply| actions::install_zen(&volume, &zen, apply)),
+                );
             }
-            Err(problem) => gui.show_error(TITLE, problem.message()),
+            Err(problem) => gui.show_error(INSTALL_TITLE, problem.message()),
         },
     );
 }

@@ -177,6 +177,7 @@
   `paragraph-spacing`、`pen-width`）寫成浮點數（Zen 是 f32，`50` 也寫成 `50.0`），其他數字要是整數；true／false 也收 on／off、yes／no、開／關。
   上層不是表格時（舊版的 `sort = "recent"`）換成表格。
 - `settings reset 鍵…`：拿掉值，讓 Zen 用預設值；空了的表格一起拿掉。全都本來就是預設值時 exit 3。
+  `settings` 列出的不認得的鍵也可以用 `reset` 移除（只能移除，`set` 不收不認得的鍵）；設定檔裡沒有的鍵是用法錯誤（exit 2）。
 - 書庫的篩選（`[filter]`，每個欄位勾選多個值）只在 Zen 上設定，這裡不列也不改，當成不認得的鍵原樣保留。
 - 寫回經 `zen::storage::write`（備份在 `backups/settings/`）；檔案格式錯時拒絕改寫（exit 3）。
 

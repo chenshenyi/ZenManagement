@@ -170,6 +170,8 @@ export global AppState {
     in-out property <[SettingRow]> settings;
     in property <[SettingSection]> setting-sections;
     in property <string> settings-file;
+    // 不認得的鍵：label 是鍵、value 是原始值（TOML 的寫法）
+    in property <[InfoRow]> unknown-settings;
     in-out property <[TabRow]> tab-buttons;
 
     // Kobo 與 Zen
@@ -239,6 +241,7 @@ export global AppState {
     callback settings-save();
     callback settings-revert();
     callback setting-reset(string);
+    callback setting-remove(string);
     callback setting-step(int, int);
     // 把第幾個按鈕移到第幾個（從 0 算）
     callback tab-reorder(int, int);

@@ -265,6 +265,20 @@ impl Settings {
         parts.try_fold(self.table.get(first)?, |value, part| value.as_table()?.get(part))
     }
 
+    /// 不認得的鍵與原始值（TOML 的寫法）：上層的鍵，或表格裡的一層（`filter.作者`）；寫回時原樣保留
+    pub fn unknown(&self) -> Vec<(String, String)> {
+        self.table
+            .iter()
+            .flat_map(|(name, value)| {
+                value.as_table().map_or_else(
+                    || vec![(name.clone(), value.to_string())],
+                    |inner| inner.iter().map(|(child, raw)| (format!("{name}.{child}"), raw.to_string())).collect(),
+                )
+            })
+            .filter(|(name, _)| key(name).is_err())
+            .collect()
+    }
+
     /// 設定一個值；上層不是表格（例如舊版的 `sort = "recent"`）時換成表格
     pub fn set(&mut self, name: &str, value: Value) {
         let parts: Vec<&str> = name.split('.').collect();
@@ -346,6 +360,8 @@ mod tests {
             .unwrap();
         let mut settings = Settings::load(&layout).unwrap();
         assert_eq!(settings.get("light.on"), Some(&Value::Boolean(true)));
+        let unknown = vec![("future-key".to_owned(), "1".to_owned()), ("sort".to_owned(), "\"recent\"".to_owned())];
+        assert_eq!(settings.unknown(), unknown, "原始值照 TOML 的寫法");
         settings.set("sort.by", Value::String("added".to_owned()));
         settings.set("light.warmth", Value::Integer(5));
         assert!(settings.reset("font-size"));

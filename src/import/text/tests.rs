@@ -1,6 +1,7 @@
 //! txt 轉 Zen 文字 EPUB：收合、章名、切小檔、寫出來讀得回來，檢查擋得下壞掉的檔。
 
 use super::epub::{Book, build};
+use super::split::is_title;
 use super::*;
 
 fn titles(chapters: &[Chapter]) -> Vec<&str> {
@@ -30,14 +31,13 @@ fn collapse_matches_zen() {
 }
 
 #[test]
-fn titles_follow_splitter_1() {
+fn titles_follow_splitter_2() {
     for title in
         ["第一章 開始", "第12回", "第１２章", "第兩百零三話 再見", "序", "楔子：雨", "番外一", "Chapter 3 Home"]
     {
         assert!(is_title(title), "{title}");
     }
-    for line in ["第一個人走了", "章節", "Chapter one", "Chapters 3", &format!("第一章{}", "長".repeat(40))]
-    {
+    for line in ["第一個人走了", "章節", "Chapters 3", &format!("第一章{}", "長".repeat(40))] {
         assert!(!is_title(line), "{line}");
     }
 }

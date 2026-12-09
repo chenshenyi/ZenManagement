@@ -58,6 +58,8 @@ export struct ValueChoice {
     text: string,
     value: string,
     trailing: string,
+    // 這本書（或勾選的書都）有這個值：點了拿掉，否則點了加上或取代
+    active: bool,
 }
 
 // 一行標籤（Slint 沒有會換行的排版，由 Rust 分行）
@@ -75,7 +77,7 @@ export struct ValueRow {
     mode: int,
     // 讀到的值；切回「取代」時放回輸入框
     current: string,
-    // 可篩選的欄位：目前的值（點了拿掉）、書庫裡已有的其他值（點了加上或取代）；不可篩選的欄位是空的
+    // 可篩選的欄位：書庫裡這個欄位所有的值，這本書有的是 active（點了直接存檔：有就拿掉、沒有就加上或取代）；不可篩選的欄位是空的
     chips: [ChipLine],
     choices: [ChipLine],
 }
@@ -162,9 +164,7 @@ export global AppState {
     in property <[FilterChip]> filter-chips;
     in property <int> checked-count;
     in property <bool> has-selection;
-    in property <string> selected-title;
-    in property <string> selected-file;
-    // 要處理的書（勾選的，沒勾選時是選到的那本）都是 PDF、有 EPUB：側欄才顯示修復掃描、重新產生小說
+    // 要處理的書（勾選的，沒勾選時是選到的那本）有 PDF、有 EPUB：側欄才顯示修復掃描、優化格式
     in property <bool> can-repair;
     in property <bool> can-rebuild;
     in-out property <[ValueRow]> book-values;

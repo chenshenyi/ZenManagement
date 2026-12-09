@@ -94,8 +94,6 @@ pub fn refresh(gui: &Rc<Gui>) {
     globals.set_can_repair(!targeted.is_empty() && targeted.iter().all(is_pdf));
     globals.set_can_rebuild(targeted.iter().any(is_epub));
     globals.set_has_selection(chosen.is_some());
-    globals.set_selected_title(chosen.as_ref().map_or_default(|book| book.title.as_str()).into());
-    globals.set_selected_file(chosen.as_ref().map_or_default(|book| book.file.as_str()).into());
 }
 
 /// 把選到的書的值放進右邊的輸入框（選書、還原、重新讀取時）
@@ -107,7 +105,7 @@ pub fn load_values(gui: &Rc<Gui>) {
             for row in &mut rows {
                 let current: Vec<String> =
                     book.values.get(row.field.as_str()).into_iter().flatten().map(ToString::to_string).collect();
-                (row.chips, row.choices) = chips::rows(session, &row.field, &current);
+                row.chips = chips::toggles(session, &row.field, &current);
             }
             rows
         }
@@ -222,13 +220,13 @@ pub fn remove(gui: &Rc<Gui>) {
     gui.propose("移除書", "移除", true, Arc::new(move |apply| remove_books(&volume, &ids, apply)));
 }
 
-/// 重新產生勾選的小說；沒有勾選時是選到的那本
+/// 優化勾選的 EPUB 的格式（重新產生小說）；沒有勾選時是選到的那本
 pub fn rebuild(gui: &Rc<Gui>) {
     let (ids, volume) = targets(gui);
     if ids.is_empty() {
         return;
     }
-    gui.propose("重新產生小說", "重新產生", false, Arc::new(move |apply| rebuild_novels(&volume, &ids, apply)));
+    gui.propose("優化格式", "優化", false, Arc::new(move |apply| rebuild_novels(&volume, &ids, apply)));
 }
 
 /// 修復勾選的 PDF（掃描的樂譜、講義）；沒有勾選時修復選到的那本

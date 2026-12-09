@@ -255,9 +255,9 @@ impl Catalog {
     }
 }
 
-/// 「0.1.8」「v0.1.8」→ [0, 1, 8]；讀不懂時是 None
+/// 「0.1.8」「v0.1.8」「0.1.8 abc1234」（Zen 的 VERSION 是「版本 commit」）→ [0, 1, 8]；讀不懂時是 None
 fn parse_version(text: &str) -> Option<Vec<u64>> {
-    let text = text.trim().trim_start_matches('v');
+    let text = text.split_whitespace().next()?.trim_start_matches('v');
     let core = text.split(['-', '+']).next()?;
     core.split('.').map(|part| part.parse().ok()).collect()
 }

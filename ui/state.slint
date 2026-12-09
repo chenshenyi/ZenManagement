@@ -176,7 +176,10 @@ export global AppState {
     in property <string> zen-installed;
     in property <string> zen-bundled;
     in property <string> nickel-menu;
-    in property <bool> can-install;
+    // app 帶了 Zen 的發佈檔（從 cargo run 開時沒有）
+    in property <bool> has-bundled;
+    // 安裝 Zen 的來源：0 下載最新版、1 用 app 內建的、2 選資料夾（本機建置的 zen-dist）
+    in-out property <int> zen-source: 0;
     in-out property <bool> keep-shelves;
     in property <[InfoRow]> locations;
 

@@ -15,3 +15,6 @@ __pycache__/
 
 # sloc-guard（mise run tree／Claude hook）的本機快取
 .sloc-guard/
+
+# Claude Code 的 agent 用的 git worktree（各自是完整的 checkout，不該被這裡的檢查掃到）
+.claude/worktrees/

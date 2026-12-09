@@ -17,6 +17,7 @@ use crate::actions::{self, Report};
 use crate::device::layout::DEFAULT_VOLUME;
 use crate::gui;
 use crate::problem::{Outcome, Problem};
+use crate::update;
 use crate::zen::release::{self, Source};
 
 const ABOUT: &str = "管理 Kobo 上的 Zen 閱讀器（Kobo 以 USB 連線、掛載成磁碟時使用）";
@@ -120,6 +121,12 @@ enum Command {
         #[command(flatten)]
         volume: Volume,
     },
+    /// 更新這個 app：下載 GitHub 上最新的 release、比對雜湊後取代目前的 .app（不需要 Kobo；預設只預覽）
+    SelfUpdate {
+        /// 真的執行
+        #[arg(long)]
+        apply: bool,
+    },
 }
 
 /// 命令列唯一的輸出口
@@ -172,6 +179,7 @@ pub fn run(cli: &Cli) -> Outcome {
         Command::Clean { volume, apply } => print_report(actions::clean(&volume.volume, *apply)),
         Command::Eject { volume, ignore_interrupted } => eject_kobo(&volume.volume, *ignore_interrupted),
         Command::Paths { volume } => paths(&volume.volume),
+        Command::SelfUpdate { apply } => print_report(actions::update::self_update(&update::check()?, *apply)),
     }
 }
 

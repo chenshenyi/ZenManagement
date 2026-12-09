@@ -1,4 +1,4 @@
-//! Kobo 頁：安裝 Zen、搬移、清理、檔案位置；還有導覽列的退出。
+//! Kobo 頁：安裝 Zen、搬移、清理、檔案位置、檢查更新；還有導覽列的退出。
 
 use std::fs;
 use std::process::Command;
@@ -9,10 +9,11 @@ use rfd::FileDialog;
 
 use super::model;
 use crate::actions::{self, Report, eject_kobo, eject_warning, locations};
-use crate::gui::shell::{Gui, Work};
+use crate::gui::shell::{After, Gui, Work};
 use crate::gui::ui::{DialogKind, InfoRow};
 use crate::paths::Local;
 use crate::problem::Problem;
+use crate::update::{self, CURRENT_VERSION, bundle};
 use crate::zen::install::{bundled_dist, dist_version, installed_version};
 use crate::zen::nickelmenu;
 use crate::zen::release::{self, Source};
@@ -45,6 +46,7 @@ pub fn refresh(gui: &Rc<Gui>) {
         .map(|(label, value)| InfoRow { label: label.into(), value: value.into() })
         .collect();
     globals.set_locations(model(rows));
+    globals.set_app_version(CURRENT_VERSION.into());
 }
 
 /// 照選的來源準備發佈檔（下載在背景做；選資料夾時先開選擇視窗），再預覽、確認後安裝
@@ -116,6 +118,30 @@ pub fn eject(gui: &Rc<Gui>) {
             gui.propose("退出 Kobo", "照樣退出", true, work);
         }
     }
+}
+
+/// 在背景查最新的版本，再預覽、確認後更新這個 app；換上新版後重新打開並結束目前的
+pub fn check_update(gui: &Rc<Gui>) {
+    const TITLE: &str = "更新 Zen 管理";
+    gui.show(DialogKind::Busy, "檢查更新…", &[]);
+    gui.spawn(update::check, move |gui, checked| match checked {
+        Ok(latest) => {
+            let latest = Arc::new(latest);
+            let relaunch: After = Box::new(|restarted| match bundle::current().map(|app| bundle::relaunch(&app)) {
+                Some(Ok(())) => slint::quit_event_loop().unwrap_or_default(),
+                Some(Err(problem)) => restarted.show_error(TITLE, problem.message()),
+                None => {}
+            });
+            gui.propose_then(
+                TITLE,
+                "更新並重新打開",
+                false,
+                Arc::new(move |apply| actions::update::self_update(&latest, apply)),
+                Some(relaunch),
+            );
+        }
+        Err(problem) => gui.show_error(TITLE, problem.message()),
+    });
 }
 
 pub fn open_backups(gui: &Rc<Gui>) {

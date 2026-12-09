@@ -1,4 +1,4 @@
-// Kobo：安裝或更新 Zen、從原廠書庫搬移、清理 macOS 的殘留、檔案位置；最下面是 Slint 的標示（授權條件，不可移除）
+// Kobo：安裝或更新 Zen、從原廠書庫搬移、清理 macOS 的殘留、檔案位置、檢查這個 app 的更新；最下面是 Slint 的標示（授權條件，不可移除）
 
 import { AboutSlint, ScrollView } from "std-widgets.slint";
 import { CheckBox, Select } from "../controls.slint";
@@ -127,6 +127,17 @@ export component KoboPage inherits ScrollView {
                 ActionButton {
                     text: "在 Finder 顯示備份";
                     clicked => { AppState.open-backups(); }
+                }
+            }
+        }
+        Section {
+            title: "Zen 管理";
+            message: "這個 app 的版本：" + AppState.app-version + "。檢查 GitHub 上有沒有新版，確認後下載、取代這個 app 並重新打開（不需要接 Kobo）。";
+            HorizontalLayout {
+                alignment: start;
+                ActionButton {
+                    text: "檢查更新…";
+                    clicked => { AppState.check-update(); }
                 }
             }
         }

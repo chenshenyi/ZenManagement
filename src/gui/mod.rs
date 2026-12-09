@@ -97,6 +97,7 @@ fn connect_others(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_migrate, |gui| kobo::migrate(&gui));
     on!(gui, globals, on_clean, |gui| kobo::clean(&gui));
     on!(gui, globals, on_open_backups, |gui| kobo::open_backups(&gui));
+    on!(gui, globals, on_check_update, |gui| kobo::check_update(&gui));
 }
 
 fn connect(gui: &Rc<Gui>, globals: &AppState<'_>) {

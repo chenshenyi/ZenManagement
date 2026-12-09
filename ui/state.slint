@@ -187,6 +187,8 @@ export global AppState {
     in property <bool> has-bundled;
     // 安裝 Zen 的來源：0 下載最新版、1 用 app 內建的、2 選資料夾（本機建置的 zen-dist）
     in-out property <int> zen-source: 0;
+    // 這個 app 的版本（Kobo 頁的「檢查更新」）
+    in property <string> app-version;
     in-out property <bool> keep-shelves;
     in property <[InfoRow]> locations;
 
@@ -258,4 +260,5 @@ export global AppState {
     callback migrate();
     callback clean();
     callback open-backups();
+    callback check-update();
 }

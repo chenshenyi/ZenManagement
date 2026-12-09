@@ -241,3 +241,17 @@ Kobo 的 `.kobo/KoboRoot.tgz`（暫存檔 rename、寫後比對，失敗時刪�
 ## paths
 
 列出電腦上（備份、移除的檔案）與 Kobo 上（Zen 的設定、書目、書檔、螢幕保護圖、記錄檔、程式）的位置。
+
+## self-update：更新這個 app
+
+不需要 Kobo（不看 `--volume`）。最新版本看 `https://github.com/chenshenyi/ZenManagement/releases/latest` 的轉址（`Location` 的 `/tag/vX.Y.Z`），
+不用 GitHub API；跟這個執行檔的版本比（三段數字，讀不懂的版本算不新）。查不到（沒有網路、還沒有 release）時 exit 1。
+
+- 預覽列出目前的版本、最新的版本與要取代的 .app。已是最新版時寫「不需要動作」，不提示 `--apply`。
+- 有新版但執行檔不在 .app 裡（`mise run zen`、`cargo run`）時拒絕（exit 3），沒有變更。
+- `--apply`：下載那個版本的 `Zen-Management-macos-arm64.zip` 與 `.zip.sha256`，雜湊檔缺少、讀不懂或不符時不更新（exit 1）；
+  用 `ditto -x -k` 解到 .app 旁邊的暫存資料夾，確認是「Zen 管理.app」、`Info.plist` 的版本是預期的，再把目前的 .app 改名成 `<名稱>.old`、
+  新的 rename 到原位，成功後才刪舊的。換不上時把舊的換回（exit 4）；換回也失敗時 exit 5，訊息寫舊版在哪裡。
+- 命令列版不會自己重開；視窗的「檢查更新…」換上後用 `open -n` 開新版並結束目前的。
+- 測試用：環境變數 `ZEN_MANAGEMENT_RELEASE_URL` 換掉 release 的位置（可以是 `file://`：底下 `latest` 是指向 `tag/vX.Y.Z` 的連結，
+  `download/vX.Y.Z/` 放 zip 與雜湊檔）。

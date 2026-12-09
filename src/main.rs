@@ -10,6 +10,7 @@ mod maintenance;
 mod migrate;
 mod paths;
 mod problem;
+mod update;
 mod zen;
 
 use std::process::ExitCode;

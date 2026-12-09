@@ -20,4 +20,4 @@ body:
     id: kobo
     attributes:
       label: 會改到 Kobo 上的什麼
-      description: 會寫 Zen 的書目、設定或書檔嗎？會動 Kobo 的資料庫嗎？不確定可以留空。
+      description: 會寫 Zen 的書目、設定或書檔嗎？會動 Kobo 原廠資料庫嗎？不確定可以留空。

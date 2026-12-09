@@ -6,7 +6,7 @@ use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::page::Page;
 use hayro::kurbo::Rect;
 
-use super::{clarify, crop, resize, staff, straighten};
+use super::{background, clarify, crop, resize, staff, straighten};
 use crate::import::pdf::geometry::round_to;
 use crate::import::pdf::output_pixels;
 use crate::import::pdf::render::{Gray, content_pixels, page_size, render_region};
@@ -66,6 +66,8 @@ pub fn repaired_page<'a>(
     // 掃描時微微歪斜的黑白樂譜，拉正後譜線是一段段錯開的鋸齒：重畫成粗細一致的線
     // 裁切範圍在重畫之前算：頁面的幾何只由拉正與裁切決定，從原檔重新修復時跟上次一樣（筆跡不用再換算）
     let (x0, y0, x1, y1) = content_bounds(&straight);
+    // 掃描邊緣的陰影、灰底變白（裁切範圍不變）
+    background::flatten(&mut straight);
     staff::restore(&mut straight);
     let cropped = crop(&straight, (x0, y0, x1, y1));
     let pixels = output_pixels(f64::from(cropped.width), f64::from(cropped.height));

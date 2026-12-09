@@ -214,7 +214,7 @@
 （`https://github.com/chenshenyi/Zen/releases/latest/download/zen-dist.tar.gz`；Zen 的 `mise run release` 產生，檔名固定），
 先下載同一處附的 `zen-dist.tar.gz.sha256`（shasum 格式，網址是壓縮檔網址加 `.sha256`），SHA-256 相符才用
 `tar` 解開到暫存目錄，用完刪掉。環境變數 `ZEN_RELEASE_URL` 可以換網址（測試用，`file://` 也可以）。
-下載不到、`.sha256` 缺或格式不對、雜湊不符時 exit 1。
+下載不到（壓縮檔或 `.sha256`）時 exit 1、訊息是「下載不到最新的 Zen」；`.sha256` 格式不對或雜湊不符時 exit 1、訊息說跟發佈附的 SHA-256 不符。
 `--from` 用 Zen repo `mise run build` 產生的 `target/zen-dist`（`zen/` 與 `nm/zen`），開發時測本機建置用（視窗沒有這個選項）。
 .app 不帶 Zen。
 

@@ -44,10 +44,11 @@ fn download(url: &str) -> Outcome<Downloaded> {
     let folder = tempfile::tempdir().map_err(|error| Problem::Fatal(format!("建不了暫存目錄：{error}")))?;
     let checksum = folder.path().join("zen-dist.tar.gz.sha256");
     let archive = folder.path().join("zen-dist.tar.gz");
-    let expected = fetch(&format!("{url}.sha256"), &checksum, MISMATCH)
+    let unreachable = format!("下載不到最新的 Zen（{url}）");
+    let expected = fetch(&format!("{url}.sha256"), &checksum, &unreachable)
         .and_then(|()| fs::read_to_string(&checksum).map_err(|error| Problem::Fatal(format!("{MISMATCH}：{error}"))))
         .and_then(|text| parse_checksum(&text).ok_or_else(|| Problem::Fatal(format!("{MISMATCH}：格式不對。"))))?;
-    fetch(url, &archive, &format!("下載不到最新的 Zen（{url}）"))?;
+    fetch(url, &archive, &unreachable)?;
     if !has_sha256(&archive, &expected) {
         return Err(Problem::Fatal(format!("{MISMATCH}。")));
     }
@@ -57,8 +58,8 @@ fn download(url: &str) -> Outcome<Downloaded> {
     Ok(Downloaded { _folder: folder, dist })
 }
 
-/// 雜湊缺、格式不對或不符時的訊息
-const MISMATCH: &str = "下載的 Zen 跟發佈附的 SHA-256 不符（或缺），沒有安裝";
+/// 拿到的雜湊格式不對或不符時的訊息（下載不到 `.sha256` 跟下載不到壓縮檔一樣說「下載不到」，沒網路時不讓人以為被竄改）
+const MISMATCH: &str = "下載的 Zen 跟發佈附的 SHA-256 不符，沒有安裝";
 
 /// shasum 格式（「<64 位十六進位>  檔名」）的第一個欄位；不是 64 位十六進位時是 `None`
 fn parse_checksum(text: &str) -> Option<String> {
@@ -169,7 +170,7 @@ mod tests {
     fn missing_release_is_an_error() {
         let missing = tempfile::tempdir().unwrap().path().join("none.tar.gz");
         let error = download(&format!("file://{}", missing.display())).unwrap_err();
-        assert!(error.message().starts_with("下載的 Zen 跟發佈附的 SHA-256 不符"), "{}", error.message());
+        assert!(error.message().starts_with("下載不到最新的 Zen"), "{}", error.message());
     }
 
     #[test]
@@ -202,7 +203,7 @@ mod tests {
         assert!(malformed.message().contains("格式不對"), "{}", malformed.message());
         fs::remove_file(&checksum).unwrap();
         let missing = download(&url).unwrap_err();
-        assert!(missing.message().starts_with(MISMATCH), "{}", missing.message());
+        assert!(missing.message().starts_with("下載不到最新的 Zen"), "{}", missing.message());
     }
 
     #[test]

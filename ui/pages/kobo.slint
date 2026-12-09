@@ -1,7 +1,7 @@
 // Kobo：安裝或更新 Zen、從原廠書庫搬移、清理 macOS 的殘留、檔案位置、檢查這個 app 的更新；最下面是 Slint 的標示（授權條件，不可移除）
 
 import { AboutSlint, ScrollView } from "std-widgets.slint";
-import { CheckBox, Select } from "../controls.slint";
+import { CheckBox } from "../controls.slint";
 import { Theme } from "../theme.slint";
 import { ActionButton, ButtonStyle, Caption, Card, SectionTitle } from "../widgets.slint";
 import { AppState } from "../state.slint";
@@ -49,37 +49,16 @@ export component KoboPage inherits ScrollView {
             VerticalLayout {
                 spacing: 4px;
                 InfoRow { label: "Kobo 上"; value: AppState.zen-installed; }
-                InfoRow { label: "這個 app 帶的"; value: AppState.zen-bundled; }
                 InfoRow { label: "NickelMenu"; value: AppState.nickel-menu; }
             }
-            HorizontalLayout {
-                alignment: start;
-                spacing: 12px;
-                padding-top: 4px;
-                Text {
-                    text: "來源";
-                    color: Theme.secondary;
-                    font-size: Theme.font-body;
-                    vertical-alignment: center;
-                }
-                Select {
-                    width: 180px;
-                    model: ["下載最新版", "用 app 內建的", "選資料夾…"];
-                    current-index <=> AppState.zen-source;
-                }
-            }
-            Caption {
-                text: AppState.zen-source == 0 ? "下載 GitHub 上最新的 release；下載不到時改用這個 app 帶的。"
-                    : AppState.zen-source == 1 ? (AppState.has-bundled ? "用這個 app 帶的版本，不下載。" : "這個 app 沒有帶 Zen（用 mise run package 打包的 app 才有），選別的來源。")
-                    : "按安裝時選本機建置的發佈檔資料夾（Zen repo 跑 mise run build 產生的 target/zen-dist），不下載。";
-            }
+            Caption { text: "下載 GitHub 上 Zen 最新的 release 安裝。"; }
             HorizontalLayout {
                 alignment: start;
                 spacing: 10px;
                 ActionButton {
                     text: "安裝或更新 Zen…";
                     kind: ButtonStyle.primary;
-                    enabled: AppState.connected && (AppState.zen-source != 1 || AppState.has-bundled);
+                    enabled: AppState.connected;
                     clicked => { AppState.install-zen(); }
                 }
                 ActionButton {

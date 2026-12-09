@@ -66,12 +66,8 @@
 
 ## Kobo
 
-- Zen：Kobo 上與 app 帶的版本、NickelMenu 的狀態。「來源」選要裝哪個發佈檔，「安裝或更新 Zen…」（[`install-zen`](cli.md#install-zen安裝或更新-zen)）
-  照它準備好再預覽、確認後安裝：
-  - 「下載最新版」（預設）：在背景下載最新的 release，下載不到時改用 app 內建的（預覽第一行寫來源與下載失敗的原因；
-    從 `cargo run` 開時沒有內建的，下載不到就失敗）。這點跟命令列不同，命令列下載不到就失敗。
-  - 「用 app 內建的」：等於 `--bundled`。app 沒帶 Zen（從 `cargo run` 開）時下面寫明，安裝鈕不能按。
-  - 「選資料夾…」：按安裝時開選資料夾的視窗，選本機建置的發佈檔（Zen repo 的 `target/zen-dist`），等於 `--from`；取消就不做。
+- Zen：Kobo 上的版本、NickelMenu 的狀態。「安裝或更新 Zen…」（[`install-zen`](cli.md#install-zen安裝或更新-zen)）
+  在背景下載 Zen 最新的 release，再預覽、確認後安裝；下載不到就失敗，Kobo 不變。
 - 「重新安裝 NickelMenu…」同 [`install-nickelmenu`](cli.md#install-nickelmenu安裝-nickelmenu)。
 - 從 Kobo 原廠書庫搬移：「預覽搬移…」（[`migrate`](cli.md#migrate從-kobo-搬移)；勾「保留 Kobo 的書櫃」等於 `--keep-shelves`）。
 - 清理：「預覽清理…」（[`clean`](cli.md#clean清理-macos-的殘留)）。

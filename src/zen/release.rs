@@ -79,11 +79,9 @@ pub fn describe(dist: &Path) -> String {
 /// 要裝哪個發佈檔
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
-    /// 下載最新的 release（預設）；下載不到時 `fallback` 為真就改用 app 內建的
-    Latest { fallback: bool },
-    /// .app 內建的（打包時放進去）
-    Bundled,
-    /// 指定的資料夾（Zen repo 的 `target/zen-dist`）
+    /// 下載最新的 release（預設；視窗一律用這個）
+    Latest,
+    /// 指定的資料夾（Zen repo 的 `target/zen-dist`，開發時測本機建置用）
     Folder(PathBuf),
 }
 
@@ -95,34 +93,21 @@ pub struct ZenDist {
     _downloaded: Option<Downloaded>,
 }
 
-const NO_BUNDLED: &str = "這個 app 沒有內建 Zen（用 mise run package 打包的 app 才有）。";
-
-fn bundled() -> Outcome<ZenDist> {
-    let dist = super::install::bundled_dist().ok_or_else(|| Problem::Usage(NO_BUNDLED.to_owned()))?;
-    let version = super::install::dist_version(&dist).unwrap_or_else(|| "不知道版本".to_owned());
-    Ok(ZenDist { dist, source: format!("app 內建的（{version}）"), _downloaded: None })
-}
-
 /// 照來源準備發佈檔
 ///
 /// # Errors
-/// 下載失敗（且不改用或沒有內建的）、沒有內建的發佈檔時回傳原因
+/// 下載失敗時回傳原因
 pub fn prepare(source: Source) -> Outcome<ZenDist> {
     match source {
         Source::Folder(dist) => Ok(ZenDist { source: dist.display().to_string(), dist, _downloaded: None }),
-        Source::Bundled => bundled(),
-        Source::Latest { fallback } => match download_latest() {
-            Ok(downloaded) => Ok(ZenDist {
+        Source::Latest => {
+            let downloaded = download_latest()?;
+            Ok(ZenDist {
                 dist: downloaded.dist.clone(),
                 source: describe(&downloaded.dist),
                 _downloaded: Some(downloaded),
-            }),
-            Err(problem) if fallback => match bundled() {
-                Ok(zen) => Ok(ZenDist { source: format!("{}；{}", zen.source, problem.message()), ..zen }),
-                Err(none) => Err(Problem::Fatal(format!("{}\n{}", problem.message(), none.message()))),
-            },
-            Err(problem) => Err(problem),
-        },
+            })
+        }
     }
 }
 

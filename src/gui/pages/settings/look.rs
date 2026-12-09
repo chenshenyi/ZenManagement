@@ -71,7 +71,7 @@ const LIGHT_OFF_AFTER: [(&str, &str); 6] =
     [("0", "不關"), ("1", "1 分鐘"), ("2", "2 分鐘"), ("3", "3 分鐘"), ("5", "5 分鐘"), ("10", "10 分鐘")];
 
 /// 設定頁依這個順序列出（分頁列的按鈕另外一區）
-pub const LOOKS: [Look; 15] = [
+pub const LOOKS: [Look; 16] = [
     Look {
         key: "font-size", section: 0, label: "字級", help: "內文的字有多大", control: Control::Select(&FONT_SIZES)
     },
@@ -88,6 +88,13 @@ pub const LOOKS: [Look; 15] = [
         label: "段距",
         help: "換行符（段落）之後另外空的距離，跟行高分開",
         control: Control::Select(&PARAGRAPH_SPACINGS),
+    },
+    Look {
+        key: "vertical",
+        section: 0,
+        label: "直排",
+        help: "EPUB 由上往下、由右往左排，點左邊、往右滑是下一頁",
+        control: Control::Switch,
     },
     Look {
         key: "margin", section: 0, label: "留白", help: "頁面四周空多少", control: Control::Select(&MARGINS)

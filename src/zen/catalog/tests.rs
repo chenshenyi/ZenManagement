@@ -87,11 +87,16 @@ fn refuses_to_write_for_an_old_zen() {
     let refused = sample().store(&layout, &local, None).unwrap_err();
     assert_eq!(refused.exit_code(), EXIT_REFUSED, "讀不到版本");
     assert!(refused.message().contains("安裝或更新 Zen"), "{}", refused.message());
-    install_zen(directory.path(), "0.1.7");
+    install_zen(directory.path(), "0.1.7 27ddfcf");
     assert!(sample().store(&layout, &local, None).is_err(), "比 0.1.8 舊");
     assert!(!layout.catalog().exists());
     install_zen(directory.path(), "v0.1.10");
     assert_eq!(sample().store(&layout, &local, None).unwrap(), None, "0.1.10 比 0.1.8 新");
+    // Zen 的 VERSION 是「版本 commit」
+    let fresh = tempfile::tempdir().unwrap();
+    install_zen(fresh.path(), "0.1.8 abc1234");
+    let stored = sample().store(&Layout::of(fresh.path()), &Local::under(&fresh.path().join("mac")), None);
+    assert_eq!(stored.unwrap(), None, "後面帶 commit 也讀得懂");
 }
 
 #[test]

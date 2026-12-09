@@ -36,7 +36,7 @@ pub enum Edit {
         values: Vec<(String, Vec<String>)>,
     },
     /// 批次編輯：多本書的一或多個欄位，每個欄位各自取代、加上或拿掉。已經是這個值的書略過；
-    /// 任何一本有問題（找不到、值不合）就整批不改，一次列出全部問題
+    /// 任何一本有問題（找不到、值不合）就整批不改，一次列出全部問題；有書對不到時算參數有誤（`Usage`）
     SetBatch {
         books: Vec<String>,
         changes: Vec<BatchChange>,
@@ -66,17 +66,21 @@ fn set_batch(
     catalog: &mut Catalog,
     queries: &[String],
     changes: &[BatchChange],
-) -> Result<Vec<String>, String> {
+) -> Outcome<Vec<String>> {
     if queries.is_empty() || changes.is_empty() {
-        return Err("沒有選書或沒有要改的欄位".to_owned());
+        return Err(Problem::Refused("沒有選書或沒有要改的欄位".to_owned()));
     }
     let mut problems = Vec::new();
+    let mut unmatched = false;
     let mut books: Vec<Listed> = Vec::new();
     for query in queries {
         match session.find(query) {
             Ok(book) if books.iter().all(|chosen| chosen.id != book.id) => books.push(book),
             Ok(_) => {}
-            Err(problem) => problems.push(problem.message().to_owned()),
+            Err(problem) => {
+                unmatched = true;
+                problems.push(problem.message().to_owned());
+            }
         }
     }
     let mut lines = vec![format!("批次編輯 {} 本：", books.len())];
@@ -102,10 +106,11 @@ fn set_batch(
     }
     if !problems.is_empty() {
         problems.dedup();
-        return Err(format!("整批不改，這些要先處理：\n  {}", problems.join("\n  ")));
+        let message = format!("整批不改，這些要先處理：\n  {}", problems.join("\n  "));
+        return Err(if unmatched { Problem::Usage(message) } else { Problem::Refused(message) });
     }
     if edited.is_empty() {
-        return Err("選的書都已經是這些值".to_owned());
+        return Err(Problem::Refused("選的書都已經是這些值".to_owned()));
     }
     lines.extend(edited);
     if unchanged > 0 {
@@ -114,19 +119,21 @@ fn set_batch(
     Ok(lines)
 }
 
-fn change(session: &Session, catalog: &mut Catalog, edit: &Edit) -> Result<Vec<String>, String> {
+/// 書對不到（找不到、符合多本）是參數有誤（`Usage`，exit 2），跟 `remove` 等指令一致；欄位或值不合是 `Refused`（exit 3）
+fn change(session: &Session, catalog: &mut Catalog, edit: &Edit) -> Outcome<Vec<String>> {
+    let refused = |result: Result<Vec<String>, String>| result.map_err(Problem::Refused);
     match edit {
-        Edit::AddField(field) => fields::add(catalog, field.clone()).map(|line| vec![line]),
-        Edit::RenameField { from, to } => fields::rename(catalog, from, to).map(|line| vec![line]),
-        Edit::DeleteField(name) => fields::delete(catalog, name).map(|line| vec![line]),
-        Edit::ChangeField { name, change } => fields::change(catalog, name, *change),
+        Edit::AddField(field) => refused(fields::add(catalog, field.clone()).map(|line| vec![line])),
+        Edit::RenameField { from, to } => refused(fields::rename(catalog, from, to).map(|line| vec![line])),
+        Edit::DeleteField(name) => refused(fields::delete(catalog, name).map(|line| vec![line])),
+        Edit::ChangeField { name, change } => refused(fields::change(catalog, name, *change)),
         Edit::SetValues { book, mode, values } => {
-            let book = session.find(book).map_err(|problem| problem.message().to_owned())?;
+            let book = session.find(book)?;
             let index = Session::entry_index(catalog, &book);
             if values.is_empty() {
-                return Err("值沒有改變".to_owned());
+                return Err(Problem::Refused("值沒有改變".to_owned()));
             }
-            values.iter().map(|(field, raw)| set(catalog, index, field, *mode, raw)).collect()
+            refused(values.iter().map(|(field, raw)| set(catalog, index, field, *mode, raw)).collect())
         }
         Edit::SetBatch { books, changes } => set_batch(session, catalog, books, changes),
     }
@@ -136,8 +143,10 @@ fn change(session: &Session, catalog: &mut Catalog, edit: &Edit) -> Result<Vec<S
 pub fn edit(volume: &Path, edit: &Edit, apply: bool) -> Outcome<Report> {
     let session = Session::open(volume)?;
     let mut catalog = session.catalog.clone();
-    let lines =
-        change(&session, &mut catalog, edit).map_err(|reason| Problem::Refused(format!("{reason}；沒有變更。")))?;
+    let lines = change(&session, &mut catalog, edit).map_err(|problem| {
+        let message = format!("{}；沒有變更。", problem.message());
+        if matches!(problem, Problem::Usage(_)) { Problem::Usage(message) } else { Problem::Refused(message) }
+    })?;
     if !apply {
         return Ok(Report::preview(lines));
     }
@@ -282,6 +291,7 @@ mod tests {
     use std::fs;
 
     use super::*;
+    use crate::problem::{EXIT_REFUSED, EXIT_USAGE};
     use crate::zen::catalog::{FieldType, Show};
     use crate::zen::layout::Layout;
 
@@ -325,7 +335,7 @@ mod tests {
         assert!(lines.contains(&"  甲.epub：書櫃 小說 → 小說、長篇".to_owned()), "{lines:?}");
         assert!(lines.contains(&"  丙.pdf：集數 （空） → 1".to_owned()), "{lines:?}");
         let again = set_batch(&session, &mut catalog, &books(&["甲", "乙"]), &[change("書櫃", Mode::Add, &["小說"])]);
-        assert_eq!(again.unwrap_err(), "選的書都已經是這些值");
+        assert_eq!(again.unwrap_err(), Problem::Refused("選的書都已經是這些值".to_owned()));
         let cleared =
             set_batch(&session, &mut catalog, &books(&["甲", "乙", "丙"]), &[change("書櫃", Mode::Replace, &[])]);
         assert_eq!(cleared.unwrap().first().map(String::as_str), Some("批次編輯 3 本："));
@@ -345,12 +355,37 @@ mod tests {
             &[change("集數", Mode::Add, &["3"]), change("書櫃", Mode::Add, &["小說"])],
         )
         .unwrap_err();
+        assert!(matches!(problems, Problem::Usage(_)), "有書對不到時是參數有誤：{problems:?}");
+        let problems = problems.message();
         assert!(problems.starts_with("整批不改"), "{problems}");
         assert!(problems.contains("沒有這本"), "{problems}");
         assert!(problems.contains("甲.epub 已經有 2"), "單一值的欄位：{problems}");
         let mut restored = before;
         let refused =
             set_batch(&session, &mut restored, &books(&["甲", "乙"]), &[change("集數", Mode::Replace, &["二"])]);
-        assert!(refused.unwrap_err().contains("不是數字"));
+        let refused = refused.unwrap_err();
+        assert!(matches!(refused, Problem::Refused(_)), "{refused:?}");
+        assert!(refused.message().contains("不是數字"), "{refused:?}");
+    }
+
+    #[test]
+    fn unmatched_book_is_a_usage_problem_but_bad_values_are_refused() {
+        let (_root, session) = session();
+        let values = |field: &str, raw: &str| vec![(field.to_owned(), vec![raw.to_owned()])];
+        let cases = [
+            ("沒有這本", "書櫃", "小說", EXIT_USAGE),
+            (".epub", "書櫃", "小說", EXIT_USAGE),
+            ("甲", "集數", "二", EXIT_REFUSED),
+            ("甲", "沒有這欄", "1", EXIT_REFUSED),
+        ];
+        for (book, field, raw, expected) in cases {
+            let mut catalog = catalog(&session);
+            let edit = Edit::SetValues { book: book.to_owned(), mode: Mode::Replace, values: values(field, raw) };
+            let problem = super::change(&session, &mut catalog, &edit).unwrap_err();
+            assert_eq!(problem.exit_code(), expected, "{book} {field}={raw}：{problem:?}");
+            let batch = Edit::SetBatch { books: books(&[book]), changes: vec![change(field, Mode::Replace, &[raw])] };
+            let batch_problem = super::change(&session, &mut catalog, &batch).unwrap_err();
+            assert_eq!(batch_problem.exit_code(), expected, "批次 {book} {field}={raw}：{batch_problem:?}");
+        }
     }
 }

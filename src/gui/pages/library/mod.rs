@@ -1,46 +1,22 @@
-//! 書庫頁：搜尋與篩選、勾選、改選到的書的值、移除。
+//! 書庫頁：搜尋、勾選、改選到的書的值、移除；排序與篩選在 `arrange`。
 
-use std::collections::BTreeSet;
-use std::iter;
+pub mod arrange;
+
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use slint::Model as _;
 
-use super::{join_values, model, split_values, strings, value_rows};
+use super::{join_values, model, split_values, value_rows};
 use crate::actions::library::{Edit, edit, rebuild_novels, remove_books, repair_pdfs};
-use crate::device::natural::natural_order;
 use crate::gui::shell::{Gui, State};
 use crate::gui::ui::{BookRow, DialogKind};
 use crate::library::replacing::novel::is_epub;
 use crate::library::replacing::pdf::is_pdf;
 use crate::library::values::Mode;
-use crate::library::{Listed, Session};
+use crate::library::{Listed, Session, order};
 use crate::zen::catalog::Show;
-
-const NO_FILTER: &str = "不篩選";
-
-/// 篩選的欄位名稱
-fn filter_field(state: &State, session: &Session) -> Option<String> {
-    let index = state.filter_field.checked_sub(1)?;
-    session.catalog.fields.get(index).map(|field| field.name.clone())
-}
-
-/// 這個欄位出現過的值
-fn field_values(session: &Session, field: &str) -> Vec<String> {
-    let set: BTreeSet<String> = session
-        .catalog
-        .books
-        .iter()
-        .filter_map(|book| book.values.get(field))
-        .flatten()
-        .map(ToString::to_string)
-        .collect();
-    let mut values: Vec<String> = set.into_iter().collect();
-    values.sort_by(|first, second| natural_order(first, second));
-    values
-}
 
 fn matches(book: &Listed, query: &str) -> bool {
     query.is_empty()
@@ -49,24 +25,14 @@ fn matches(book: &Listed, query: &str) -> bool {
         || book.values.values().flatten().any(|value| value.to_string().to_lowercase().contains(query))
 }
 
-/// 搜尋與篩選後看得到的書
+/// 搜尋與篩選後看得到的書，依選的方式排序
 fn visible(state: &State) -> Vec<Listed> {
     let Some(session) = &state.session else {
         return Vec::new();
     };
     let query = state.search.trim().to_lowercase();
-    let filter = filter_field(state, session)
-        .and_then(|field| field_values(session, &field).get(state.filter_value).cloned().map(|value| (field, value)));
-    session
-        .books()
-        .into_iter()
-        .filter(|book| matches(book, &query))
-        .filter(|book| {
-            filter.as_ref().is_none_or(|(field, value)| {
-                book.values.get(field).is_some_and(|values| values.iter().any(|item| item.to_string() == *value))
-            })
-        })
-        .collect()
+    let found: Vec<Listed> = session.books().into_iter().filter(|book| matches(book, &query)).collect();
+    order::arrange(session, found, &state.sort, &state.filter)
 }
 
 fn detail(session: &Session, book: &Listed) -> String {
@@ -116,20 +82,7 @@ pub fn refresh(gui: &Rc<Gui>) {
         }
         .into(),
     );
-    let fields: Vec<String> = state
-        .session
-        .iter()
-        .flat_map(|session| session.catalog.fields.iter().map(|field| field.name.clone()))
-        .collect();
-    globals.set_filter_fields(strings(iter::once(NO_FILTER.to_owned()).chain(fields)));
-    globals.set_filter_field(i32::try_from(state.filter_field).unwrap_or_default());
-    let values = state
-        .session
-        .as_ref()
-        .and_then(|session| filter_field(&state, session).map(|field| field_values(session, &field)))
-        .unwrap_or_default();
-    globals.set_filter_values(strings(values));
-    globals.set_filter_value(i32::try_from(state.filter_value).unwrap_or_default());
+    arrange::show(&state, &globals);
     globals.set_checked_count(i32::try_from(state.checked.len()).unwrap_or(i32::MAX));
     let chosen = selected(&state);
     let targeted: Vec<Listed> = state.session.as_ref().map_or_else(Vec::new, |session| {
@@ -187,20 +140,6 @@ pub fn check_all(gui: &Rc<Gui>, check: bool) {
 
 pub fn search(gui: &Rc<Gui>, text: &str) {
     text.clone_into(&mut gui.state.borrow_mut().search);
-    refresh(gui);
-}
-
-pub fn choose_filter_field(gui: &Rc<Gui>, index: i32) {
-    {
-        let mut state = gui.state.borrow_mut();
-        state.filter_field = usize::try_from(index).unwrap_or_default();
-        state.filter_value = 0;
-    }
-    refresh(gui);
-}
-
-pub fn choose_filter_value(gui: &Rc<Gui>, index: i32) {
-    gui.state.borrow_mut().filter_value = usize::try_from(index).unwrap_or_default();
     refresh(gui);
 }
 

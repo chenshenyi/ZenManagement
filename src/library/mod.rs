@@ -2,6 +2,7 @@
 //! 在記憶體裡改，預覽與 `--apply` 印出同樣的變更說明，`--apply` 才經 `Catalog::store` 寫回。
 
 pub mod fields;
+pub mod order;
 pub mod removing;
 pub mod replacing;
 #[cfg(test)]
@@ -9,6 +10,7 @@ mod tests;
 pub mod values;
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
@@ -29,8 +31,17 @@ pub struct Listed {
     pub id: String,
     pub title: String,
     pub values: BTreeMap<String, Vec<Value>>,
+    /// 加入書庫的時間（Unix 秒；書目還沒有這本時是 0）
+    pub added: u64,
     /// 書目裡有這本
     pub cataloged: bool,
+}
+
+/// Zen 記的最後一次打開這本書的時間；讀不到或沒打開過時是 `None`
+fn last_opened(layout: &Layout, id: &str) -> Option<u64> {
+    let bytes = fs::read(layout.progress(id)).ok()?;
+    let progress: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    progress.get("opened")?.as_u64().filter(|opened| *opened > 0)
 }
 
 /// 讀好的書庫
@@ -42,6 +53,8 @@ pub struct Session {
     pub seen: Option<String>,
     /// 書檔資料夾裡的檔：(路徑, 識別碼)
     pub files: Vec<(String, String)>,
+    /// 在 Zen 裡最後一次打開的時間（Unix 秒，讀自 `progress/<識別碼>.json` 的 `opened`）；沒打開過的不放
+    pub opened: BTreeMap<String, u64>,
 }
 
 impl Session {
@@ -57,7 +70,8 @@ impl Session {
                 entry.file.clone_from(file);
             }
         }
-        Ok(Self { layout, catalog, seen, files })
+        let opened = files.iter().filter_map(|(_, id)| Some((id.clone(), last_opened(&layout, id)?))).collect();
+        Ok(Self { layout, catalog, seen, files, opened })
     }
 
     /// 書名：第一個「當書名」而且有值的欄位，沒有時用檔名
@@ -83,6 +97,7 @@ impl Session {
                     id: id.clone(),
                     title: Self::title(&self.catalog, file, &values),
                     values,
+                    added: entry.map_or(0, |entry| entry.added),
                     cataloged: entry.is_some(),
                 }
             })

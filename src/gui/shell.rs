@@ -16,6 +16,7 @@ use super::ui::{AppState, AppWindow, DialogKind};
 use crate::actions::Report;
 use crate::actions::settings::open as open_settings;
 use crate::library::Session;
+use crate::library::order::{Filter, Sort};
 use crate::problem::Outcome;
 use crate::zen::settings::Settings;
 
@@ -45,9 +46,11 @@ pub struct State {
     pub selected: Option<String>,
     pub checked: BTreeSet<String>,
     pub search: String,
-    /// 篩選的欄位（0 是不篩選，其餘是第幾個欄位 + 1）與值
-    pub filter_field: usize,
-    pub filter_value: usize,
+    /// 書庫的排序與篩選（跟 Zen 一樣）
+    pub sort: Sort,
+    pub filter: Filter,
+    /// 篩選選單裡展開的欄位
+    pub filter_open: BTreeSet<String>,
     pub import_files: Vec<PathBuf>,
     pub busy: bool,
 }
@@ -103,6 +106,7 @@ impl Gui {
             if state.selected.as_ref().is_some_and(|id| !ids.contains(id)) {
                 state.selected = None;
             }
+            pages::library::arrange::forget_missing(&mut state);
         }
         pages::reload_all(self);
     }

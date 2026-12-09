@@ -35,8 +35,16 @@ macro_rules! on {
 
 fn connect_library(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_search_edited, |gui, text: SharedString| library::search(&gui, &text));
-    on!(gui, globals, on_filter_field_chosen, |gui, index: i32| library::choose_filter_field(&gui, index));
-    on!(gui, globals, on_filter_value_chosen, |gui, index: i32| library::choose_filter_value(&gui, index));
+    on!(gui, globals, on_sort_chosen, |gui, index: i32| library::arrange::choose_sort(&gui, index));
+    on!(gui, globals, on_sort_reversed, |gui| library::arrange::reverse(&gui));
+    on!(gui, globals, on_filter_toggled, |gui, field: SharedString, value: SharedString| {
+        library::arrange::toggle_value(&gui, &field, &value);
+    });
+    on!(gui, globals, on_filter_field_cleared, |gui, field: SharedString| library::arrange::clear_field(&gui, &field));
+    on!(gui, globals, on_filter_cleared, |gui| library::arrange::clear(&gui));
+    on!(gui, globals, on_filter_group_toggled, |gui, field: SharedString| {
+        library::arrange::toggle_group(&gui, &field);
+    });
     on!(gui, globals, on_pick_book, |gui, id: SharedString| library::pick(&gui, &id));
     on!(gui, globals, on_toggle_book, |gui, id: SharedString| library::toggle(&gui, &id));
     on!(gui, globals, on_check_all, |gui, check: bool| library::check_all(&gui, check));

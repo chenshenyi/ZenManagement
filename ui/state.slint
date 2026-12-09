@@ -19,6 +19,27 @@ export struct FieldRow {
     count: int,
 }
 
+// 書庫篩選：一個欄位出現過的值（幾本、有沒有勾）
+export struct FilterOption {
+    text: string,
+    count: int,
+    on: bool,
+}
+
+export struct FilterGroup {
+    field: string,
+    // 展開（列出值）；有勾選的欄位一定展開
+    open: bool,
+    chosen: int,
+    options: [FilterOption],
+}
+
+// 書庫上方顯示目前的篩選條件，一個欄位一個（點了拿掉這個欄位的條件）
+export struct FilterChip {
+    field: string,
+    text: string,
+}
+
 // 輸入欄位值的一列（書的值、匯入時的值）
 export struct ValueRow {
     field: string,
@@ -96,10 +117,13 @@ export global AppState {
     in property <[BookRow]> books;
     in property <string> book-count;
     in-out property <string> search;
-    in property <[string]> filter-fields;
-    in property <int> filter-field;
-    in property <[string]> filter-values;
-    in property <int> filter-value;
+    // 排序：可選的方式（書名、最近閱讀、加入時間、檔名、各欄位）、選到第幾個、是否反向
+    in property <[string]> sort-choices;
+    in property <int> sort-index;
+    in property <bool> sort-descending;
+    // 篩選：每個欄位的值，與目前的條件
+    in property <[FilterGroup]> filter-groups;
+    in property <[FilterChip]> filter-chips;
     in property <int> checked-count;
     in property <bool> has-selection;
     in property <string> selected-title;
@@ -154,8 +178,12 @@ export global AppState {
     callback background-finished();
 
     callback search-edited(string);
-    callback filter-field-chosen(int);
-    callback filter-value-chosen(int);
+    callback sort-chosen(int);
+    callback sort-reversed();
+    callback filter-toggled(string, string);
+    callback filter-field-cleared(string);
+    callback filter-cleared();
+    callback filter-group-toggled(string);
     callback pick-book(string);
     callback toggle-book(string);
     callback check-all(bool);

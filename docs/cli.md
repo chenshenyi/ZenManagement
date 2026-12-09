@@ -131,7 +131,7 @@
 | `light.on` | true／false | true |
 | `light.brightness` | 0～100 | 30 |
 | `light.warmth` | 0～10 | 3 |
-| `tabs` | 依序列出：目錄、顯示調整、燈光調整、旋轉、翻轉、跳轉（最多 6 個，逗號或頓號分隔；寫成鍵名 `contents` 等也可以） | 目錄、顯示調整、燈光調整、旋轉、跳轉 |
+| `tabs` | 依序列出：目錄、書籤、顯示調整、燈光調整、旋轉、翻轉、跳轉（最多 6 個，逗號或頓號分隔；寫成鍵名 `contents` 等也可以） | 目錄、書籤、顯示調整、燈光調整、旋轉、跳轉 |
 | `sort.by` | recent、added、file、field | recent |
 | `sort.field` | 文字 | 空白 |
 | `sort.descending` | true／false | false |

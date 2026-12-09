@@ -38,16 +38,30 @@ export struct BatchRow {
 }
 
 // Zen 的一個設定；kind：0 文字、1 開關、2 選項
+// 設定頁的一列。kind：1 開關、2 選單（choices 顯示、values 存的值）、3 加減鈕（shown 顯示、text 存的值）
 export struct SettingRow {
     key: string,
+    section: int,
     label: string,
+    help: string,
     kind: int,
     text: string,
+    shown: string,
+    unit: string,
+    can-decrease: bool,
+    can-increase: bool,
     on: bool,
     choices: [string],
+    values: [string],
     choice: int,
     default-text: string,
     is-default: bool,
+}
+
+export struct SettingSection {
+    index: int,
+    title: string,
+    caption: string,
 }
 
 // 閱讀時下方的一個按鈕：鍵、名稱、要不要顯示（清單的順序就是由左到右的順序）
@@ -109,6 +123,7 @@ export global AppState {
 
     // 設定
     in-out property <[SettingRow]> settings;
+    in property <[SettingSection]> setting-sections;
     in property <string> settings-file;
     in-out property <[TabRow]> tab-buttons;
 
@@ -165,6 +180,7 @@ export global AppState {
     callback settings-save();
     callback settings-revert();
     callback setting-reset(string);
+    callback setting-step(int, int);
     callback tab-move(int, int);
     callback tabs-save();
     callback tabs-reset();

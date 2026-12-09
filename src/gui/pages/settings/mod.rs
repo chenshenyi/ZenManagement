@@ -1,5 +1,8 @@
-//! Zen 設定頁：每個認得的鍵一列；儲存時只送有改的鍵。
+//! Zen 設定頁：分區塊列出認得的鍵（呈現方式在 `look`），儲存時只送有改的鍵。
 
+mod look;
+
+use std::iter;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -8,45 +11,132 @@ use slint::Model as _;
 use super::{model, strings};
 use crate::actions::settings::change;
 use crate::gui::shell::Gui;
-use crate::gui::ui::{DialogKind, SettingRow, TabRow};
+use crate::gui::ui::{DialogKind, SettingRow, SettingSection, TabRow};
+use crate::zen::catalog::Catalog;
 use crate::zen::layout::Layout;
-use crate::zen::settings::{KEYS, Key, Kind, Settings, TAB_CHOICES};
+use crate::zen::settings::{Key, Kind, Settings, TAB_CHOICES, key as find_key};
+use look::{Control, LOOKS, Look, SECTIONS, number_text, same_value};
 
-const TEXT: i32 = 0;
 const SWITCH: i32 = 1;
 const CHOICE: i32 = 2;
+const STEPPER: i32 = 3;
 
-fn row(settings: &Settings, key: &Key) -> SettingRow {
-    let value = settings.get(key.name);
-    let text = value.map_or_default(|value| key.show(value));
-    let current = if text.is_empty() { key.default } else { text.as_str() };
-    let (kind, choices) = match key.kind {
-        Kind::Bool => (SWITCH, Vec::new()),
-        Kind::Choice(choices) => (CHOICE, choices.to_vec()),
-        Kind::Float { .. } | Kind::Integer { .. } | Kind::Text | Kind::List { .. } => (TEXT, Vec::new()),
+/// 選單的選項：(存的值, 顯示的文字)；目前的值不在選項裡時加在最後
+fn options(look: &Look, catalog: Option<&Catalog>, current: &str) -> Vec<(String, String)> {
+    let mut options: Vec<(String, String)> = match look.control {
+        Control::Select(choices) => {
+            choices.iter().map(|(value, label)| ((*value).to_owned(), (*label).to_owned())).collect()
+        }
+        Control::Fields => iter::once((String::new(), "（不指定）".to_owned()))
+            .chain(
+                catalog
+                    .into_iter()
+                    .flat_map(|catalog| &catalog.fields)
+                    .map(|field| (field.name.clone(), field.name.clone())),
+            )
+            .collect(),
+        Control::Switch | Control::Stepper { .. } => Vec::new(),
     };
-    SettingRow {
-        key: key.name.into(),
-        label: key.label.into(),
-        kind,
-        text: text.as_str().into(),
-        on: current == "true",
-        choice: choices
-            .iter()
-            .position(|choice| *choice == current)
-            .and_then(|index| i32::try_from(index).ok())
-            .unwrap_or_default(),
-        choices: strings(choices.iter().map(|choice| (*choice).to_owned())),
-        default_text: key.default_shown().into(),
-        is_default: value.is_none(),
+    if !options.iter().any(|(value, _)| same_value(value, current)) {
+        // 跟其他選項同樣的寫法：數字去掉多的小數，單位照第一個選項（「32 px」的「 px」）
+        let shown = current.parse::<f64>().map_or_else(|_| current.to_owned(), number_text);
+        let unit = options.iter().find_map(|(value, label)| label.strip_prefix(value.as_str())).unwrap_or_default();
+        options.push((current.to_owned(), format!("{shown}{unit}（目前的值）")));
+    }
+    options
+}
+
+/// 加減鈕的範圍
+fn range(key: &Key) -> (f64, f64) {
+    let float = |value: i64| i32::try_from(value).map_or(if value < 0 { f64::MIN } else { f64::MAX }, f64::from);
+    match key.kind {
+        Kind::Integer { min, max } => (float(min), float(max)),
+        Kind::Float { min, max } => (min, max),
+        Kind::Bool | Kind::Choice(_) | Kind::Text | Kind::List { .. } => (f64::MIN, f64::MAX),
     }
 }
 
-/// 一般的設定列；清單型的（分頁列的按鈕）另外一個區塊
-fn rows(settings: Option<&Settings>) -> Vec<SettingRow> {
-    settings.map_or_else(Vec::new, |settings| {
-        KEYS.iter().filter(|key| !matches!(key.kind, Kind::List { .. })).map(|key| row(settings, key)).collect()
-    })
+fn stepped(row: &mut SettingRow, key: &Key, value: f64, unit: &str) {
+    let (min, max) = range(key);
+    row.text = number_text(value).into();
+    row.shown = format!("{}{unit}", number_text(value)).into();
+    row.can_decrease = value > min;
+    row.can_increase = value < max;
+}
+
+fn row(settings: &Settings, catalog: Option<&Catalog>, look: &Look) -> Option<SettingRow> {
+    let key = find_key(look.key).ok()?;
+    let value = settings.get(key.name);
+    let text = value.map_or_default(|value| key.show(value));
+    let current = if value.is_none() { key.default.to_owned() } else { text.clone() };
+    let mut row = SettingRow {
+        key: key.name.into(),
+        section: i32::try_from(look.section).unwrap_or_default(),
+        label: look.label.into(),
+        help: look.help.into(),
+        text: text.as_str().into(),
+        default_text: key.default_shown().into(),
+        is_default: value.is_none(),
+        ..SettingRow::default()
+    };
+    match look.control {
+        Control::Switch => {
+            row.kind = SWITCH;
+            row.on = current == "true";
+        }
+        Control::Stepper { unit, .. } => {
+            row.kind = STEPPER;
+            row.unit = unit.into();
+            stepped(&mut row, key, current.parse().unwrap_or_default(), unit);
+        }
+        Control::Select(_) | Control::Fields => {
+            let options = options(look, catalog, &current);
+            row.kind = CHOICE;
+            row.choice = options
+                .iter()
+                .position(|(stored, _)| same_value(stored, &current))
+                .and_then(|index| i32::try_from(index).ok())
+                .unwrap_or_default();
+            row.values = strings(options.iter().map(|(stored, _)| stored.clone()));
+            row.choices = strings(options.into_iter().map(|(_, label)| label));
+        }
+    }
+    Some(row)
+}
+
+/// 一般的設定列（依 `LOOKS` 的順序）；清單型的（分頁列的按鈕）另外一個區塊
+fn rows(settings: Option<&Settings>, catalog: Option<&Catalog>) -> Vec<SettingRow> {
+    settings.map_or_else(Vec::new, |settings| LOOKS.iter().filter_map(|look| row(settings, catalog, look)).collect())
+}
+
+fn sections() -> Vec<SettingSection> {
+    SECTIONS
+        .iter()
+        .enumerate()
+        .map(|(index, (title, caption))| SettingSection {
+            index: i32::try_from(index).unwrap_or_default(),
+            title: (*title).into(),
+            caption: (*caption).into(),
+        })
+        .collect()
+}
+
+/// 加減鈕：在範圍內加減一格
+pub fn step(gui: &Rc<Gui>, index: i32, delta: i32) {
+    let model = gui.globals().get_settings();
+    let Some(position) = usize::try_from(index).ok() else { return };
+    let Some(mut row) = model.row_data(position) else { return };
+    let Some(look) = LOOKS.iter().find(|look| look.key == row.key.as_str()) else { return };
+    let (Control::Stepper { step, unit }, Ok(key)) = (look.control, find_key(look.key)) else { return };
+    let current: f64 = if row.text.is_empty() {
+        key.default.parse().unwrap_or_default()
+    } else {
+        row.text.parse().unwrap_or_default()
+    };
+    let (min, max) = range(key);
+    let value = step.mul_add(f64::from(delta), current).clamp(min, max);
+    stepped(&mut row, key, value, unit);
+    model.set_row_data(position, row);
 }
 
 /// 分頁列的按鈕：目前顯示的依序在前（勾著），其他的接在後面
@@ -98,7 +188,9 @@ pub fn save_tabs(gui: &Rc<Gui>) {
 pub fn load(gui: &Rc<Gui>) {
     let state = gui.state.borrow();
     let globals = gui.globals();
-    globals.set_settings(model(rows(state.settings.as_ref())));
+    let catalog = state.session.as_ref().map(|session| &session.catalog);
+    globals.set_settings(model(rows(state.settings.as_ref(), catalog)));
+    globals.set_setting_sections(model(sections()));
     globals.set_tab_buttons(model(tab_rows(state.settings.as_ref())));
     let file = state.settings.as_ref().map(|_| Layout::of(&state.volume).settings().display().to_string());
     globals.set_settings_file(file.map_or_default(|file| format!("設定檔：{file}")).into());
@@ -111,7 +203,9 @@ fn changed(before: &SettingRow, after: &SettingRow) -> Option<(String, Option<St
         SWITCH => (after.on != before.on).then(|| (key, Some(after.on.to_string()))),
         CHOICE => (after.choice != before.choice)
             .then(|| {
-                after.choices.row_data(usize::try_from(after.choice).ok()?).map(|choice| (key, Some(choice.into())))
+                let value = after.values.row_data(usize::try_from(after.choice).ok()?)?;
+                // 自訂欄位選「不指定」：拿掉設定
+                Some((key, Some(value.to_string()).filter(|value| !value.is_empty())))
             })
             .flatten(),
         _ => {
@@ -129,7 +223,7 @@ fn changed(before: &SettingRow, after: &SettingRow) -> Option<(String, Option<St
 
 pub fn save(gui: &Rc<Gui>) {
     let state = gui.state.borrow();
-    let before = rows(state.settings.as_ref());
+    let before = rows(state.settings.as_ref(), state.session.as_ref().map(|session| &session.catalog));
     let after: Vec<SettingRow> = gui.globals().get_settings().iter().collect();
     let changes: Vec<(String, Option<String>)> =
         before.iter().zip(&after).filter_map(|(before, after)| changed(before, after)).collect();

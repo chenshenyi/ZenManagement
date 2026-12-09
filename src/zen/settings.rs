@@ -50,8 +50,9 @@ pub struct Key {
 pub const SORT_CHOICES: [&str; 4] = ["recent", "added", "file", "field"];
 
 /// 閱讀時分頁列的按鈕（跟 Zen 的 `data::settings::TABS` 一致）
-pub const TAB_CHOICES: [(&str, &str); 6] = [
+pub const TAB_CHOICES: [(&str, &str); 7] = [
     ("contents", "目錄"),
+    ("bookmarks", "書籤"),
     ("display", "顯示調整"),
     ("light", "燈光調整"),
     ("rotate", "旋轉"),
@@ -60,7 +61,7 @@ pub const TAB_CHOICES: [(&str, &str); 6] = [
 ];
 
 /// Zen 沒設定時的分頁列
-pub const DEFAULT_TABS: [&str; 5] = ["contents", "display", "light", "rotate", "jumps"];
+pub const DEFAULT_TABS: [&str; 6] = ["contents", "bookmarks", "display", "light", "rotate", "jumps"];
 
 /// 書庫的篩選（`[filter]`，欄位對應多個值）只在 Zen 上設定，這裡不列，原樣保留
 pub const KEYS: [Key; 15] = [
@@ -103,9 +104,9 @@ pub const KEYS: [Key; 15] = [
     },
     Key {
         name: "tabs",
-        label: "閱讀時下方的按鈕（依序，最多 6 個：目錄、顯示調整、燈光調整、旋轉、翻轉、跳轉）",
+        label: "閱讀時下方的按鈕（依序，最多 6 個：目錄、書籤、顯示調整、燈光調整、旋轉、翻轉、跳轉）",
         kind: Kind::List { choices: &TAB_CHOICES, max: 6 },
-        default: "目錄、顯示調整、燈光調整、旋轉、跳轉",
+        default: "目錄、書籤、顯示調整、燈光調整、旋轉、跳轉",
     },
     Key { name: "light.on", label: "前光開著", kind: Kind::Bool, default: "true" },
     Key {

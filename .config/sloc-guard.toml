@@ -33,10 +33,3 @@ scope = "../ui/icons"
 max_files = 24
 warn_files_at = 20
 reason = "圖示是同一類的平行素材"
-
-# 黑箱的 golden 是每個唯讀子命令一份的平行輸出，拆資料夾沒有意義
-[[structure.rules]]
-scope = "../tests/blackbox/golden"
-max_files = 24
-warn_files_at = 20
-reason = "golden 是每個子命令一份的平行輸出"

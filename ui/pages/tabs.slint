@@ -25,7 +25,7 @@ component PreviewTab inherits Rectangle {
 export component TabButtonsSection inherits VerticalLayout {
     spacing: 10px;
     SectionTitle { text: "閱讀時下方的按鈕"; }
-    Caption { text: "在 Zen 裡點書頁中間時，下方分頁列的按鈕。勾選要顯示的，拖左邊的把手排順序（上面的在左邊）；「翻轉」是上下顛倒，「旋轉」每次轉 90 度。"; }
+    Caption { text: "在 Zen 裡點書頁中間時，下方分頁列的按鈕。勾選要顯示的，拖左邊的把手排順序（上面的在左邊）；可選的按鈕照 Kobo 上 Zen 附的清單。"; }
     Card {
         VerticalLayout {
             padding: 12px;
@@ -72,7 +72,8 @@ export component TabButtonsSection inherits VerticalLayout {
                 }
             }
             if AppState.tab-buttons.length == 0: Text {
-                text: "Kobo 沒有連線。";
+                text: AppState.tabs-note;
+                wrap: word-wrap;
                 color: Theme.secondary;
                 font-size: Theme.font-body;
             }
@@ -90,7 +91,7 @@ export component TabButtonsSection inherits VerticalLayout {
         ActionButton {
             text: "儲存按鈕…";
             kind: ButtonStyle.primary;
-            enabled: AppState.connected;
+            enabled: AppState.connected && AppState.tab-buttons.length > 0;
             clicked => { AppState.tabs-save(); }
         }
     }

@@ -206,7 +206,7 @@
 | `light.on` | true／false | true |
 | `light.brightness` | 0～100 | 30 |
 | `light.warmth` | 0～10 | 3 |
-| `tabs` | 依序列出：目錄、書籤、顯示調整、燈光調整、旋轉、翻轉、跳轉（1～6 個、不重複，逗號、頓號或空白分隔；寫成鍵名 `contents` 等也可以） | 目錄、書籤、顯示調整、燈光調整、旋轉、跳轉 |
+| `tabs` | 依序列出按鈕的文字或名稱（例如 `目錄、翻轉` 或 `contents,flip`；不重複，逗號、頓號或空白分隔）。可選哪些、最多幾個照 Kobo 上 Zen 附的 `.adds/zen/tabs.toml`；舊版 Zen 沒有這個檔時拒絕（exit 2），先更新 Zen | 照 `tabs.toml` 的 `default` |
 | `sort.by` | recent、added、file、field | recent |
 | `sort.field` | 文字 | 空白 |
 | `sort.descending` | true／false | false |

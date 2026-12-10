@@ -197,6 +197,8 @@ export global AppState {
     // 不認得的鍵：label 是鍵、value 是原始值（TOML 的寫法）
     in property <[InfoRow]> unknown-settings;
     in-out property <[TabRow]> tab-buttons;
+    // 分頁列沒有按鈕可列時的說明（沒連線、Kobo 上的 Zen 沒有選項清單）
+    in-out property <string> tabs-note;
 
     // Kobo 與 Zen
     in property <string> zen-installed;

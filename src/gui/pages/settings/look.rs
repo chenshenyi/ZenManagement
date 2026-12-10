@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn every_key_except_the_tab_list_has_a_look() {
-        for key in KEYS.iter().filter(|key| !matches!(key.kind, Kind::List { .. })) {
+        for key in KEYS.iter().filter(|key| !matches!(key.kind, Kind::Tabs)) {
             assert!(LOOKS.iter().any(|look| look.key == key.name), "{} 沒有呈現方式", key.name);
         }
         assert!(LOOKS.iter().all(|look| look.section < SECTIONS.len()));

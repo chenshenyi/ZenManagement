@@ -1,5 +1,8 @@
 //! Zen 的設定（`.config/zen/settings.toml`）：Zen 讀寫、這裡也改。只改認得的鍵（[`KEYS`]，跟 Zen 的 `data::settings` 一致），
 //! 值先照型別與範圍檢查（Zen 讀到型別不對的檔會整個改用預設值）；不認得的鍵原樣保留。寫回經 `zen::storage::write`。
+//! 分頁列的按鈕（`tabs`）可選哪些照 Kobo 上 Zen 的清單（`tabs`）。
+
+pub mod tabs;
 
 use std::fs;
 use std::io::ErrorKind;
@@ -12,6 +15,7 @@ use crate::paths::{Local, SETTINGS_BACKUP_DIR};
 use crate::problem::{Outcome, Problem};
 use crate::zen::layout::Layout;
 use crate::zen::storage::{self, fingerprint};
+use tabs::TabChoices;
 
 const NAMING: BackupNaming = BackupNaming { prefix: "settings-", suffix: ".toml" };
 
@@ -29,11 +33,8 @@ pub enum Kind {
     Bool,
     Choice(&'static [&'static str]),
     Text,
-    /// 依序挑幾個（鍵, 顯示的名稱），存成陣列；輸入、顯示都用名稱（鍵也認得）
-    List {
-        choices: &'static [(&'static str, &'static str)],
-        max: usize,
-    },
+    /// 閱讀時分頁列的按鈕：依序挑幾個，存成陣列；選項照 Kobo 上 Zen 的清單（[`TabChoices`]）
+    Tabs,
 }
 
 /// 一個認得的鍵
@@ -48,20 +49,6 @@ pub struct Key {
 }
 
 pub const SORT_CHOICES: [&str; 4] = ["recent", "added", "file", "field"];
-
-/// 閱讀時分頁列的按鈕（跟 Zen 的 `data::settings::TABS` 一致）
-pub const TAB_CHOICES: [(&str, &str); 7] = [
-    ("contents", "目錄"),
-    ("bookmarks", "書籤"),
-    ("display", "顯示調整"),
-    ("light", "燈光調整"),
-    ("rotate", "旋轉"),
-    ("flip", "翻轉"),
-    ("jumps", "跳轉"),
-];
-
-/// Zen 沒設定時的分頁列
-pub const DEFAULT_TABS: [&str; 6] = ["contents", "bookmarks", "display", "light", "rotate", "jumps"];
 
 /// 書庫的篩選（`[filter]`，欄位對應多個值）是 Zen 正式的設定，只在 Zen 上勾選：這裡不列、不改，也不算不認得，原樣保留
 pub const FILTER_TABLE: &str = "filter";
@@ -124,10 +111,7 @@ pub const KEYS: [Key; 19] = [
         default: "0",
     },
     Key {
-        name: "tabs",
-        label: "閱讀時下方的按鈕（依序，最多 6 個：目錄、書籤、顯示調整、燈光調整、旋轉、翻轉、跳轉）",
-        kind: Kind::List { choices: &TAB_CHOICES, max: 6 },
-        default: "目錄、書籤、顯示調整、燈光調整、旋轉、跳轉",
+        name: "tabs", label: "閱讀時下方的按鈕（依序；可選的照 Kobo 上 Zen 的清單）", kind: Kind::Tabs, default: ""
     },
     Key { name: "light.on", label: "前光開著", kind: Kind::Bool, default: "true" },
     Key {
@@ -186,46 +170,11 @@ pub fn parse(key: &Key, raw: &str) -> Result<Value, String> {
         Kind::Choice(choices) if choices.contains(&text) => Ok(Value::String(text.to_owned())),
         Kind::Choice(choices) => Err(format!("{} 只能是 {}：{raw}", key.name, choices.join("、"))),
         Kind::Text => Ok(Value::String(text.to_owned())),
-        Kind::List { choices, max } => parse_list(key, text, choices, max),
+        Kind::Tabs => Err(format!("{} 的選項要從 Kobo 上讀（Settings::parse）", key.name)),
     }
-}
-
-/// 「目錄、翻轉」或「contents, flip」：逗號、頓號、空白分隔；不認得、重複或太多時拒絕
-fn parse_list(key: &Key, text: &str, choices: &[(&str, &str)], max: usize) -> Result<Value, String> {
-    let mut picked: Vec<&str> = Vec::new();
-    for word in text.split([',', '，', '、', ' ', '　']).map(str::trim).filter(|word| !word.is_empty()) {
-        let Some((name, _)) = choices.iter().find(|(name, label)| *name == word || *label == word) else {
-            let names: Vec<&str> = choices.iter().map(|(_, label)| *label).collect();
-            return Err(format!("{} 不認得「{word}」，可選：{}", key.name, names.join("、")));
-        };
-        if picked.contains(name) {
-            return Err(format!("{} 的「{word}」重複了", key.name));
-        }
-        picked.push(name);
-    }
-    if picked.is_empty() {
-        return Err(format!("{} 至少要一個；要回到預設請用 reset", key.name));
-    }
-    if picked.len() > max {
-        return Err(format!("{} 最多 {max} 個：{text}", key.name));
-    }
-    Ok(Value::Array(picked.into_iter().map(|name| Value::String(name.to_owned())).collect()))
 }
 
 impl Key {
-    /// 顯示用：清單換回名稱、以頓號連接，其他同 [`shown`]
-    pub fn show(&self, value: &Value) -> String {
-        match (self.kind, value.as_array()) {
-            (Kind::List { choices, .. }, Some(items)) => items
-                .iter()
-                .filter_map(Value::as_str)
-                .map(|item| choices.iter().find(|(name, _)| *name == item).map_or(item, |(_, label)| *label))
-                .collect::<Vec<_>>()
-                .join("、"),
-            _ => shown(value),
-        }
-    }
-
     /// 預設值的說法（空字串寫「空白」）
     pub const fn default_shown(&self) -> &'static str {
         if self.default.is_empty() { "空白" } else { self.default }
@@ -242,6 +191,8 @@ pub fn shown(value: &Value) -> String {
 pub struct Settings {
     pub table: Table,
     pub seen: Option<String>,
+    /// Kobo 上 Zen 的分頁列選項；讀不到時是原因
+    pub tab_choices: Result<TabChoices, String>,
 }
 
 impl Settings {
@@ -256,21 +207,49 @@ impl Settings {
             Err(error) if error.kind() == ErrorKind::NotFound => Table::new(),
             Err(error) => return Err(Problem::Fatal(format!("讀不到 {}：{error}", path.display()))),
         };
-        Ok(Self { table, seen })
+        Ok(Self { table, seen, tab_choices: TabChoices::load(layout) })
     }
 
-    /// 閱讀時分頁列的按鈕（鍵名，由左到右）：跟 Zen 一樣略過不認得的，一個都沒有時是預設
+    /// 照型別與範圍把文字轉成值；分頁列照 Kobo 上的清單
+    pub fn parse(&self, key: &Key, raw: &str) -> Result<Value, String> {
+        match key.kind {
+            Kind::Tabs => self.tab_choices.as_ref().map_err(Clone::clone)?.parse_list(key.name, raw.trim()),
+            Kind::Float { .. } | Kind::Integer { .. } | Kind::Bool | Kind::Choice(_) | Kind::Text => parse(key, raw),
+        }
+    }
+
+    /// 顯示用：分頁列換成畫面上的文字、以頓號連接，其他同 [`shown`]
+    pub fn show(&self, key: &Key, value: &Value) -> String {
+        match (key.kind, value.as_array(), &self.tab_choices) {
+            (Kind::Tabs, Some(items), Ok(choices)) => {
+                choices.show(&items.iter().filter_map(Value::as_str).collect::<Vec<_>>())
+            }
+            _ => shown(value),
+        }
+    }
+
+    /// 預設值的說法（空字串寫「空白」；分頁列照 Kobo 上的清單）
+    pub fn default_shown(&self, key: &Key) -> String {
+        match (key.kind, &self.tab_choices) {
+            (Kind::Tabs, Ok(choices)) => choices.default_shown(),
+            (Kind::Tabs, Err(_)) => "（Kobo 上的 Zen 沒有清單）".to_owned(),
+            _ => key.default_shown().to_owned(),
+        }
+    }
+
+    /// 閱讀時分頁列的按鈕（名稱，由左到右）：跟 Zen 一樣略過不認得的，一個都沒有時是預設；沒有清單時是空的
     pub fn tabs(&self) -> Vec<String> {
-        let mut keys: Vec<String> = Vec::new();
+        let Ok(choices) = &self.tab_choices else { return Vec::new() };
+        let mut names: Vec<String> = Vec::new();
         for item in self.get("tabs").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str) {
-            if TAB_CHOICES.iter().any(|(name, _)| *name == item) && !keys.iter().any(|key| key == item) {
-                keys.push(item.to_owned());
+            if choices.tabs.iter().any(|tab| tab.name == item) && !names.iter().any(|name| name == item) {
+                names.push(item.to_owned());
             }
         }
-        if keys.is_empty() {
-            return DEFAULT_TABS.iter().map(|key| (*key).to_owned()).collect();
+        if names.is_empty() {
+            return choices.default.clone();
         }
-        keys
+        names
     }
 
     /// 目前的值；沒寫的是 None（Zen 用預設值）
@@ -359,13 +338,20 @@ mod tests {
         assert_eq!(parse(find("light.on"), "off"), Ok(Value::Boolean(false)));
         assert!(parse(find("sort.by"), "title").is_err());
         assert!(key("unknown").is_err());
+    }
+
+    #[test]
+    fn tabs_follow_the_list_on_the_kobo() {
         let tabs = find("tabs");
-        let flipped = parse(tabs, "目錄、翻轉, jumps").unwrap();
-        assert_eq!(flipped.as_array().map(Vec::len), Some(3));
-        assert_eq!(tabs.show(&flipped), "目錄、翻轉、跳轉", "存鍵、顯示名稱");
-        assert!(parse(tabs, "目錄、目錄").is_err(), "重複");
-        assert!(parse(tabs, "放大").is_err(), "不認得");
-        assert!(parse(tabs, "、").is_err(), "空的");
+        let mut settings = Settings { table: Table::new(), seen: None, tab_choices: Ok(tabs::tests::sample()) };
+        assert_eq!(settings.tabs(), ["contents", "bookmarks", "jumps"], "沒設定時是清單的預設");
+        let flipped = settings.parse(tabs, "目錄、翻轉").unwrap();
+        assert_eq!(settings.show(tabs, &flipped), "目錄、翻轉");
+        settings.set("tabs", flipped);
+        assert_eq!(settings.tabs(), ["contents", "flip"]);
+        settings.tab_choices = Err("沒有清單".to_owned());
+        assert_eq!(settings.parse(tabs, "目錄"), Err("沒有清單".to_owned()), "舊版 Zen：不能改");
+        assert_eq!(settings.tabs(), Vec::<String>::new());
     }
 
     #[test]

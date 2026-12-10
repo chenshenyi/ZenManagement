@@ -65,7 +65,7 @@ fn list(volume: &Path) -> Outcome {
         .map(|key| {
             let value = settings
                 .get(key.name)
-                .map_or_else(|| format!("{}（預設）", key.default_shown()), |value| key.show(value));
+                .map_or_else(|| format!("{}（預設）", settings.default_shown(key)), |value| settings.show(key, value));
             format!("{} = {value}　{}", key.name, key.label)
         })
         .collect();

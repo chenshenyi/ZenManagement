@@ -6482,7 +6482,7 @@ dependencies = [
 
 [[package]]
 name = "zen-management"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "clap",
  "encoding_rs",

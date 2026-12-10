@@ -70,8 +70,18 @@ const SLEEP_AFTER: [(&str, &str); 7] = [
 const LIGHT_OFF_AFTER: [(&str, &str); 6] =
     [("0", "不關"), ("1", "1 分鐘"), ("2", "2 分鐘"), ("3", "3 分鐘"), ("5", "5 分鐘"), ("10", "10 分鐘")];
 
+const POWER_OFF_AFTER: [(&str, &str); 7] = [
+    ("0", "不關機"),
+    ("6", "6 小時"),
+    ("12", "12 小時"),
+    ("24", "1 天"),
+    ("48", "2 天"),
+    ("72", "3 天"),
+    ("168", "1 週"),
+];
+
 /// 設定頁依這個順序列出（分頁列的按鈕另外一區）
-pub const LOOKS: [Look; 16] = [
+pub const LOOKS: [Look; 18] = [
     Look {
         key: "font-size", section: 0, label: "字級", help: "內文的字有多大", control: Control::Select(&FONT_SIZES)
     },
@@ -151,6 +161,20 @@ pub const LOOKS: [Look; 16] = [
         label: "先關前光",
         help: "多久沒操作先關前光，一碰就開回來；比自動休眠長就不會關",
         control: Control::Select(&LIGHT_OFF_AFTER),
+    },
+    Look {
+        key: "power-off-after",
+        section: 5,
+        label: "自動關機",
+        help: "休眠後一直沒人叫醒就關機，按住電源鍵開機",
+        control: Control::Select(&POWER_OFF_AFTER),
+    },
+    Look {
+        key: "power-saving",
+        section: 5,
+        label: "省電模式",
+        help: "閱讀時不預先準備下一頁、下一章，翻頁可能慢一點；Zen 主選單也能切換",
+        control: Control::Switch,
     },
 ];
 

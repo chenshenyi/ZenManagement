@@ -201,6 +201,8 @@
 | `rotation` | 0～3 | 0 |
 | `sleep-after` | 0～1440（分鐘，0 不自動休眠） | 10 |
 | `light-off-after` | 0～1440（分鐘，沒操作多久先關前光，0 不關；有操作就開回來，需要 Zen 0.1.6） | 0 |
+| `power-off-after` | 0～720（小時，休眠後多久沒人叫醒就關機，0 不關機；需要 Zen 0.1.9） | 24 |
+| `power-saving` | true／false（省電模式：閱讀時不預先準備下一頁、下一章；需要 Zen 0.1.9） | false |
 | `light.on` | true／false | true |
 | `light.brightness` | 0～100 | 30 |
 | `light.warmth` | 0～10 | 3 |

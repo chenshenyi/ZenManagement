@@ -14,7 +14,8 @@ use crate::gui::shell::Gui;
 use crate::gui::ui::{DialogKind, InfoRow, SettingRow, SettingSection, TabRow};
 use crate::zen::catalog::Catalog;
 use crate::zen::layout::Layout;
-use crate::zen::settings::{Key, Kind, Settings, TAB_CHOICES, key as find_key};
+use crate::zen::settings::tabs::Tab;
+use crate::zen::settings::{Key, Kind, Settings, key as find_key};
 use look::{Control, LOOKS, Look, SECTIONS, number_text, same_value};
 
 const SWITCH: i32 = 1;
@@ -52,7 +53,7 @@ fn range(key: &Key) -> (f64, f64) {
     match key.kind {
         Kind::Integer { min, max } => (float(min), float(max)),
         Kind::Float { min, max } => (min, max),
-        Kind::Bool | Kind::Choice(_) | Kind::Text | Kind::List { .. } => (f64::MIN, f64::MAX),
+        Kind::Bool | Kind::Choice(_) | Kind::Text | Kind::Tabs => (f64::MIN, f64::MAX),
     }
 }
 
@@ -67,7 +68,7 @@ fn stepped(row: &mut SettingRow, key: &Key, value: f64, unit: &str) {
 fn row(settings: &Settings, catalog: Option<&Catalog>, look: &Look) -> Option<SettingRow> {
     let key = find_key(look.key).ok()?;
     let value = settings.get(key.name);
-    let text = value.map_or_default(|value| key.show(value));
+    let text = value.map_or_default(|value| settings.show(key, value));
     let current = if value.is_none() { key.default.to_owned() } else { text.clone() };
     let mut row = SettingRow {
         key: key.name.into(),
@@ -75,7 +76,7 @@ fn row(settings: &Settings, catalog: Option<&Catalog>, look: &Look) -> Option<Se
         label: look.label.into(),
         help: look.help.into(),
         text: text.as_str().into(),
-        default_text: key.default_shown().into(),
+        default_text: settings.default_shown(key).into(),
         is_default: value.is_none(),
         ..SettingRow::default()
     };
@@ -139,14 +140,23 @@ pub fn step(gui: &Rc<Gui>, index: i32, delta: i32) {
     model.set_row_data(position, row);
 }
 
-/// 分頁列的按鈕：目前顯示的依序在前（勾著），其他的接在後面
+/// 分頁列的按鈕（照 Kobo 上 Zen 的清單）：目前顯示的依序在前（勾著），其他的接在後面
 fn tab_rows(settings: Option<&Settings>) -> Vec<TabRow> {
-    let Some(settings) = settings else { return Vec::new() };
-    let current = settings.tabs();
-    let row = |(key, label): &(&str, &str), on| TabRow { key: (*key).into(), label: (*label).into(), on };
-    let shown = current.iter().filter_map(|key| TAB_CHOICES.iter().find(|(name, _)| name == key));
-    let hidden = TAB_CHOICES.iter().filter(|(name, _)| !current.iter().any(|key| key == name));
-    shown.map(|choice| row(choice, true)).chain(hidden.map(|choice| row(choice, false))).collect()
+    let Some(Ok(choices)) = settings.map(|settings| &settings.tab_choices) else { return Vec::new() };
+    let current = settings.map_or_default(Settings::tabs);
+    let row = |tab: &Tab, on| TabRow { key: tab.name.as_str().into(), label: tab.label.as_str().into(), on };
+    let shown = current.iter().filter_map(|name| choices.tabs.iter().find(|tab| tab.name == *name));
+    let hidden = choices.tabs.iter().filter(|tab| !current.contains(&tab.name));
+    shown.map(|tab| row(tab, true)).chain(hidden.map(|tab| row(tab, false))).collect()
+}
+
+/// 分頁列那塊沒有按鈕可列時的說明
+fn tabs_note(settings: Option<&Settings>) -> String {
+    match settings.map(|settings| &settings.tab_choices) {
+        None => "Kobo 沒有連線。".to_owned(),
+        Some(Err(reason)) => reason.clone(),
+        Some(Ok(_)) => String::new(),
+    }
 }
 
 /// 拖曳排序：把第 `from` 個按鈕移到第 `to` 個（從 0 算）；儲存時才寫
@@ -191,6 +201,7 @@ pub fn load(gui: &Rc<Gui>) {
     globals.set_settings(model(rows(state.settings.as_ref(), catalog)));
     globals.set_setting_sections(model(sections()));
     globals.set_tab_buttons(model(tab_rows(state.settings.as_ref())));
+    globals.set_tabs_note(tabs_note(state.settings.as_ref()).into());
     let unknown = state.settings.as_ref().map_or_default(Settings::unknown);
     globals.set_unknown_settings(model(
         unknown.into_iter().map(|(key, value)| InfoRow { label: key.into(), value: value.into() }).collect(),

@@ -6,7 +6,7 @@ use super::{Report, finish, require_kobo};
 use crate::paths::Local;
 use crate::problem::{Outcome, Problem};
 use crate::zen::layout::Layout;
-use crate::zen::settings::{Settings, key, parse};
+use crate::zen::settings::{Settings, key};
 
 /// 讀 Kobo 上的 Zen 設定
 pub fn open(volume: &Path) -> Outcome<(Layout, Settings)> {
@@ -34,17 +34,18 @@ pub fn change(volume: &Path, changes: &[(String, Option<String>)], apply: bool) 
             }
             (Err(problem), Some(_)) => return Err(Problem::Usage(problem)),
         };
-        let before =
-            settings.get(key.name).map_or_else(|| format!("（預設 {}）", key.default_shown()), |value| key.show(value));
+        let before = settings
+            .get(key.name)
+            .map_or_else(|| format!("（預設 {}）", settings.default_shown(key)), |value| settings.show(key, value));
         match raw {
             Some(raw) => {
-                let value = parse(key, raw).map_err(Problem::Usage)?;
-                lines.push(format!("{} {before} → {}", key.name, key.show(&value)));
+                let value = settings.parse(key, raw).map_err(Problem::Usage)?;
+                lines.push(format!("{} {before} → {}", key.name, settings.show(key, &value)));
                 settings.set(key.name, value);
             }
             None => {
                 if settings.reset(key.name) {
-                    lines.push(format!("{} {before} → （預設 {}）", key.name, key.default_shown()));
+                    lines.push(format!("{} {before} → （預設 {}）", key.name, settings.default_shown(key)));
                 }
             }
         }

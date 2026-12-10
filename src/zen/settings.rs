@@ -66,7 +66,7 @@ pub const DEFAULT_TABS: [&str; 6] = ["contents", "bookmarks", "display", "light"
 /// 書庫的篩選（`[filter]`，欄位對應多個值）是 Zen 正式的設定，只在 Zen 上勾選：這裡不列、不改，也不算不認得，原樣保留
 pub const FILTER_TABLE: &str = "filter";
 
-pub const KEYS: [Key; 17] = [
+pub const KEYS: [Key; 19] = [
     Key {
         name: "font-size", label: "EPUB 字級（像素）", kind: Kind::Float { min: 16.0, max: 160.0 }, default: "44"
     },
@@ -104,6 +104,18 @@ pub const KEYS: [Key; 17] = [
         label: "多久沒操作自動休眠（分鐘，0 不自動休眠）",
         kind: Kind::Integer { min: 0, max: 1440 },
         default: "10",
+    },
+    Key {
+        name: "power-off-after",
+        label: "休眠後多久沒人叫醒就關機（小時，0 不關機）",
+        kind: Kind::Integer { min: 0, max: 720 },
+        default: "24",
+    },
+    Key {
+        name: "power-saving",
+        label: "省電模式（閱讀時不預先準備下一頁、下一章）",
+        kind: Kind::Bool,
+        default: "false",
     },
     Key {
         name: "light-off-after",

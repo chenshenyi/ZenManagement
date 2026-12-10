@@ -1,6 +1,6 @@
 [package]
 name = "zen-management"
-version = "0.2.2"
+version = "0.2.3"
 edition = "2024"
 rust-version = "1.100"
 description = "在 Mac 上管理 Kobo 上的 Zen 閱讀器：書庫與自訂欄位、匯入、設定、安裝（USB 掛載時使用）"

@@ -1,17 +1,15 @@
-//! 外部轉檔工具（OpenCC）與 txt 編碼判斷。
+//! 簡轉繁與 txt 編碼判斷。
 //!
-//! `OpenCC` 用官方 `opencc` 指令而不是純 Rust 的實作：2026-11-23 比對過 ferrous-opencc 0.4.0，
+//! 簡轉繁用純 Rust 的 ferrous-opencc（字典隨執行檔附上，不用另外裝 OpenCC）。2026-11-23 跟官方 `opencc` 指令比對過 0.4.0：
 //! 單一詞條全部一致，但連續文字約一成的行斷詞不同（例：「小丑跳梁」被轉成「小醜跳樑」）。
 
-use std::ffi::OsStr;
 use std::fmt;
-use std::io::{self, Write as _};
 use std::ops::RangeInclusive;
-use std::path::Path;
-use std::process::{Command, Stdio};
 use std::str;
 
 use encoding_rs::{BIG5, Encoding, GB18030};
+use ferrous_opencc::OpenCC;
+use ferrous_opencc::config::BuiltinConfig;
 
 use crate::problem::{Outcome, Problem};
 
@@ -48,8 +46,6 @@ impl fmt::Display for TextEncoding {
     }
 }
 
-/// 簡轉繁（台灣用字與慣用詞，例：软件 → 軟體）
-const OPENCC_CONFIG: &str = "s2twp";
 const UTF8_BOM: &[u8] = b"\xef\xbb\xbf";
 const BIG5_FIRST_LEAD: u8 = 0xA1;
 const BIG5_LAST_LEAD: u8 = 0xF9;
@@ -124,57 +120,20 @@ pub fn decode_text(data: &[u8], encoding: TextEncoding) -> Result<DecodedText, S
         .ok_or_else(|| "無法判斷編碼（UTF-8、GB18030、Big5 都解不開），請用 --encoding 指定".to_owned())
 }
 
-/// 不論原始編碼，一律轉成不帶 BOM 的 UTF-8
-pub fn to_utf8(data: &[u8], encoding: TextEncoding) -> Result<Vec<u8>, String> {
-    decode_text(data, encoding).map(|decoded| decoded.text.into_bytes())
-}
+/// 簡轉繁：OpenCC 的 s2twp（台灣用字與慣用詞，例：软件 → 軟體）
+pub struct Traditional(OpenCC);
 
-fn tool_name(program: &Path) -> String {
-    program.file_name().unwrap_or(program.as_os_str()).to_string_lossy().into_owned()
-}
-
-/// 執行外部工具，回傳 stdout；結束碼不是 0 時以 stderr（沒有的話 stdout）當原因
-pub fn run_tool(program: &Path, args: &[&OsStr], stdin: Option<&str>, cwd: Option<&Path>) -> Outcome<String> {
-    let cannot_run = |error: io::Error| Problem::Fatal(format!("無法執行 {}：{error}", program.display()));
-    let mut command = Command::new(program);
-    command.args(args).stdout(Stdio::piped()).stderr(Stdio::piped());
-    command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
-    if let Some(directory) = cwd {
-        command.current_dir(directory);
+impl Traditional {
+    /// 載入執行檔內附的字典；字典壞掉時失敗
+    pub fn load() -> Outcome<Self> {
+        OpenCC::from_config(BuiltinConfig::S2twp)
+            .map(Self)
+            .map_err(|error| Problem::Fatal(format!("簡轉繁的字典載入失敗：{error}")))
     }
-    let mut child = command.spawn().map_err(cannot_run)?;
-    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        pipe.write_all(text.as_bytes()).map_err(cannot_run)?;
-    }
-    let output = child.wait_with_output().map_err(cannot_run)?;
-    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-    if output.status.success() {
-        return Ok(stdout);
-    }
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let detail = if stderr.is_empty() { stdout.trim() } else { stderr.trim() };
-    Err(Problem::Fatal(format!(
-        "{} 失敗（結束碼 {}）：{detail}",
-        tool_name(program),
-        output.status.code().unwrap_or(-1)
-    )))
-}
 
-pub fn to_traditional(opencc: &Path, text: &str) -> Outcome<String> {
-    let converted = run_tool(opencc, &["-c".as_ref(), OPENCC_CONFIG.as_ref()], Some(text), None)?;
-    Ok(converted.trim_end_matches('\n').to_owned())
-}
-
-pub fn convert_file_to_traditional(opencc: &Path, source: &Path, destination: &Path) -> Outcome {
-    let args = [
-        "-c".as_ref(),
-        OPENCC_CONFIG.as_ref(),
-        "-i".as_ref(),
-        source.as_os_str(),
-        "-o".as_ref(),
-        destination.as_os_str(),
-    ];
-    run_tool(opencc, &args, None, None).map(|_| ())
+    pub fn convert(&self, text: &str) -> String {
+        self.0.convert(text)
+    }
 }
 
 #[cfg(test)]
@@ -235,23 +194,10 @@ mod tests {
     }
 
     #[test]
-    fn any_source_encoding_becomes_utf8_without_bom() {
-        for (data, text) in [
-            (encode(SIMPLIFIED, GB18030), SIMPLIFIED),
-            (encode(TRADITIONAL, BIG5), TRADITIONAL),
-            (with_bom(SIMPLIFIED), SIMPLIFIED),
-            (SIMPLIFIED.as_bytes().to_vec(), SIMPLIFIED),
-        ] {
-            let converted = to_utf8(&data, TextEncoding::Auto);
-            assert_eq!(converted.as_deref(), Ok(text.as_bytes()));
-            assert!(!converted.is_ok_and(|bytes| bytes.starts_with(UTF8_BOM)));
+    fn simplified_becomes_taiwan_traditional() {
+        let traditional = Traditional::load().unwrap();
+        for (simplified, expected) in [(SIMPLIFIED, TRADITIONAL), ("软件", "軟體"), ("", "")] {
+            assert_eq!(traditional.convert(simplified), expected, "{simplified}");
         }
-    }
-
-    #[test]
-    fn undecodable_explicit_encoding_fails() {
-        assert!(
-            to_utf8(&encode(SIMPLIFIED, GB18030), TextEncoding::Utf8).is_err_and(|error| error.contains("utf-8-sig"))
-        );
     }
 }

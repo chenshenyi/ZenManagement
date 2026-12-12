@@ -14,11 +14,6 @@ postinstall = "git config core.hooksPath .config/git/hooks && git lfs install --
 [tools]
 # 管理工具本身（Cargo.toml）；clippy、rustfmt 明確列出（GitHub 的 macOS runner 上 rustup 預設只裝 minimal profile）
 rust = { version = "1.100.0", components = "clippy,rustfmt" }
-# 簡轉繁（OpenCC 官方 Python 套件附的 opencc 指令）。純 Rust 的 ferrous-opencc 斷詞跟官方不同，
-# 見 src/import/converters.rs；下面的 Python 與 uv 只為了安裝這個指令
-"pipx:opencc" = "1.4.2"
-python = "3.13.16"
-uv = "0.9.5"
 # 打包 .app（讀 Cargo.toml 的 [package.metadata.bundle]）與把 SVG 圖示轉成 PNG
 "cargo:cargo-bundle" = "0.12.0"
 "aqua:linebender/resvg" = "0.50.0"
@@ -42,7 +37,7 @@ depends = ["install"]
 run = "packaging/release.sh"
 
 [tasks.install]
-description = "安裝 [tools] 的工具（Rust、OpenCC、打包與檢查工具）"
+description = "安裝 [tools] 的工具（Rust、打包與檢查工具）"
 run = "mise install"
 
 [tasks.zen]

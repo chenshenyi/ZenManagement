@@ -3,7 +3,7 @@
 ## 環境
 
 需要 macOS 與 [mise](https://mise.jdx.dev)。新 clone 先 `mise trust && mise install`：裝好 `.config/mise/config.toml` 固定版本的
-Rust、OpenCC、打包與檢查工具，並把 git hooks 指到 `.config/git/hooks`（commit 前擋下沒走 Git LFS 的大檔與密鑰，push 時上傳 LFS 物件）。
+Rust、打包與檢查工具，並把 git hooks 指到 `.config/git/hooks`（commit 前擋下沒走 Git LFS 的大檔與密鑰，push 時上傳 LFS 物件）。
 
 所有操作都走 `mise run <task>`，`mise tasks` 列出全部；常用的：
 
@@ -43,7 +43,7 @@ Rust、OpenCC、打包與檢查工具，並把 git hooks 指到 `.config/git/hoo
 | `cli/` | 參數解析與輸出 |
 | `gui/` | 視窗：狀態、對話框與背景工作（`shell`）、Slint 產生的型別（`ui`）、各頁的事件（`pages/`）；畫面在 `ui/` |
 | `library/` | 書庫：列出與找書（`mod.rs` 的 `Session`）、排序與篩選（`order`）、欄位（`fields`）、值（`values`）、移除（`removing`）、換書檔並搬進度與筆跡（`replacing/`；修復 PDF 在 `replacing/pdf`，重新產生小說在 `replacing/novel`） |
-| `import/` | 匯入書：計畫與執行（`mod.rs`）、txt 轉文字 EPUB（`text/`）、簡轉繁與外部工具（`converters`、`tools`）、PDF 最佳化與修復掃描（`pdf/`，修復在 `pdf/repair/`） |
+| `import/` | 匯入書：計畫與執行（`mod.rs`）、txt 轉文字 EPUB（`text/`）、編碼判斷與簡轉繁（`converters`）、PDF 最佳化與修復掃描（`pdf/`，修復在 `pdf/repair/`） |
 | `migrate/` | 從 Kobo 搬移：讀 Kobo 原廠資料庫（`kobo`）、算計畫（`plan`）、文字（`report`）、執行（`mod.rs`） |
 | `zen/` | Zen 在 Kobo 上的位置（`layout`）、識別碼（`identity`）、書目（`catalog`）、書檔資料夾（`books`）、保護的寫入（`storage`）、設定（`settings`）、螢幕保護圖（`screensaver/`）、安裝（`install`；下載發佈檔 `release`、NickelMenu `nickelmenu`） |
 | `device/` | Kobo 磁碟：目錄結構（`layout`）、原廠資料庫的寫入流程（`database/`）、唯讀查詢（`sqlite`）、退出（`eject`）、自然排序（`natural`）、大小與容量（`report`） |

@@ -6,7 +6,6 @@
 #
 # 1. 從 packaging/icon.svg 產生各尺寸 PNG，iconutil 合成 AppIcon.icns
 # 2. cargo bundle 產生 .app。Zen 不放進 .app：「安裝 Zen」一律下載 Zen 最新的 GitHub release（src/zen/release.rs）。
-#    轉檔工具（opencc）也不放進 .app（各自的授權另計），執行時才在 PATH 與 Homebrew 的位置找（src/import/converters.rs）
 # 3. 安裝：取代 ~/Applications 裡的舊版；發佈：執行檔裡的 repo 與家目錄路徑換成 . 與 ~，確認沒有本機路徑與使用者名稱後
 #    用 ditto 壓縮（不帶資源分支與延伸屬性），再確認 zip 裡只有預期的檔案
 set -euo pipefail

@@ -7,7 +7,6 @@ pub mod pdf;
 #[cfg(test)]
 mod tests;
 pub mod text;
-pub mod tools;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -25,9 +24,8 @@ use crate::problem::{Outcome, Problem};
 use crate::zen::books::{copy_in, remove_copies};
 use crate::zen::catalog::{Entry, check_zen};
 use crate::zen::identity;
-use converters::{TextEncoding, convert_file_to_traditional, to_traditional, to_utf8};
+use converters::{TextEncoding, Traditional, decode_text};
 use pdf::{is_optimized, optimize_pdf};
-use tools::{Tool, find_tools, require_tool};
 
 const SPACE_HEADROOM_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -36,7 +34,7 @@ const SPACE_HEADROOM_BYTES: u64 = 16 * 1024 * 1024;
 pub struct Options {
     /// txt 的編碼
     pub encoding: TextEncoding,
-    /// txt 簡轉繁（OpenCC s2twp）
+    /// txt 簡轉繁（OpenCC 的 s2twp，`converters::Traditional`）
     pub traditional: bool,
     /// PDF 裁白邊、每頁畫成 Sage 螢幕大小的灰階圖
     pub optimize_pdf: bool,
@@ -95,10 +93,8 @@ pub fn plan(session: &Session, sources: &[PathBuf], options: &Options) -> Outcom
     for (field, value) in &options.values {
         set(&mut trial, last, field, Mode::Add, slice::from_ref(value)).map_err(Problem::Usage)?;
     }
-    let tools = find_tools();
     let has_txt = sources.iter().any(|source| Format::of(source) == Some(Format::Txt));
-    let opencc =
-        if has_txt && options.traditional { Some(require_tool(tools.opencc.as_deref(), Tool::OpenCc)?) } else { None };
+    let traditional = if has_txt && options.traditional { Some(Traditional::load()?) } else { None };
     let mut taken: BTreeSet<String> = session.files.iter().map(|(file, _)| file.clone()).collect();
     let mut items = Vec::new();
     for source in sources {
@@ -108,9 +104,9 @@ pub fn plan(session: &Session, sources: &[PathBuf], options: &Options) -> Outcom
             return Err(Problem::Usage(format!("找不到 {shown}")));
         }
         let name = source.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let name = match (format, opencc) {
+        let name = match (format, &traditional) {
             // 簡轉繁時檔名也轉（txt 轉出來的 EPUB 書名同樣是繁體）
-            (Format::Txt, Some(opencc)) => format!("{}.epub", to_traditional(opencc, book_stem(&name))?.trim()),
+            (Format::Txt, Some(traditional)) => format!("{}.epub", traditional.convert(book_stem(&name)).trim()),
             (Format::Txt, None) => format!("{}.epub", book_stem(&name)),
             (Format::Epub | Format::Pdf, _) => name,
         };
@@ -160,22 +156,13 @@ fn prepare(item: &Item, options: &Options, work: &Path) -> Outcome<PathBuf> {
             Ok(output)
         }
         Format::Txt => {
-            let tools = find_tools();
             let title = book_stem(&item.target).rsplit('/').next().unwrap_or_default().to_owned();
             let bytes = fs::read(&item.source)
                 .map_err(|error| Problem::Fatal(format!("讀不到 {}：{error}", item.source.display())))?;
-            let utf8 = to_utf8(&bytes, options.encoding).map_err(|reason| {
+            let decoded = decode_text(&bytes, options.encoding).map_err(|reason| {
                 Problem::Fatal(format!("{} 的編碼判斷不出來：{reason}（用 --encoding 指定）", item.source.display()))
             })?;
-            let text = work.join(format!("{title}.txt"));
-            fs::write(&text, utf8).map_err(|error| Problem::Fatal(error.to_string()))?;
-            if options.traditional {
-                let opencc = require_tool(tools.opencc.as_deref(), Tool::OpenCc)?;
-                let converted = work.join(format!("{title}.繁.txt"));
-                convert_file_to_traditional(opencc, &text, &converted)?;
-                fs::rename(&converted, &text).map_err(|error| Problem::Fatal(error.to_string()))?;
-            }
-            let content = fs::read_to_string(&text).map_err(|error| Problem::Fatal(error.to_string()))?;
+            let content = if options.traditional { Traditional::load()?.convert(&decoded.text) } else { decoded.text };
             // 書名是放進 Kobo 的檔名（簡轉繁時已經轉過）；作者不寫進 EPUB，交給 Zen 的自訂欄位
             let language = if options.traditional { "zh-Hant" } else { "zh" };
             let output = work.join("book.epub");

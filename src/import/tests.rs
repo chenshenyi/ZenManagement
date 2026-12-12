@@ -1,4 +1,4 @@
-//! 匯入 EPUB、PDF 到假的 Zen 書庫（txt 需要外部工具，另外由 converters 的測試涵蓋）。
+//! 匯入 EPUB、PDF、txt 到假的 Zen 書庫。
 
 use std::fs;
 
@@ -47,4 +47,34 @@ fn imports_with_values_and_skips_known_books() {
     let unknown = Options { values: vec![("沒有".to_owned(), "x".to_owned())], ..options };
     assert!(plan(&after, &sources, &unknown).is_err(), "沒有的欄位在預覽就擋下");
     assert!(plan(&after, &[inbox.join("丙.cbz")], &options).is_err());
+}
+
+#[test]
+fn imports_simplified_txt_as_traditional_epub() {
+    let root = tempfile::tempdir().unwrap();
+    let volume = root.path().join("volume");
+    fs::create_dir_all(volume.join(".kobo")).unwrap();
+    install_zen(&volume, MIN_ZEN);
+    let local = Local::under(&root.path().join("mac"));
+    let inbox = root.path().join("inbox");
+    fs::create_dir_all(&inbox).unwrap();
+    let (gb18030, _, _) = encoding_rs::GB18030.encode("第一章 开始\n这是我们的软件，他说时间不多了。\n");
+    fs::write(inbox.join("软件.txt"), gb18030).unwrap();
+    let options = Options {
+        encoding: TextEncoding::Auto,
+        traditional: true,
+        optimize_pdf: false,
+        repair_pdf: false,
+        values: Vec::new(),
+    };
+
+    let session = Session::open(&volume).unwrap();
+    let items = plan(&session, &[inbox.join("软件.txt")], &options).unwrap();
+    assert_eq!(items[0].target, "軟體.epub", "檔名也轉成繁體");
+    apply(&session, &items, &options, &local).unwrap();
+
+    let epub = fs::read(Session::open(&volume).unwrap().layout.book("軟體.epub")).unwrap();
+    let contains = |text: &str| epub.windows(text.len()).any(|window| window == text.as_bytes());
+    assert!(contains("這是我們的軟體"), "內文轉成台灣用字");
+    assert!(!contains("这是"), "不留簡體");
 }

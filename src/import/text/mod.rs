@@ -1,6 +1,6 @@
 //! txt 轉成 Zen 的文字 EPUB（Zen 的 `docs/epub.md`，`zen:profile` = `text 1`）：
 //! 收合每行、找章名（`zen:splitter`，見 `split`）、每章切成約 8KB 的小檔，寫成不壓縮的 EPUB，寫好後讀回來檢查。
-//! 純 Rust，不用外部工具（以前用 `kaf-cli`）；簡轉繁仍由 `OpenCC` 在這之前做。
+//! 純 Rust，不用外部工具；簡轉繁由 `converters::Traditional` 在這之前做。
 
 mod check;
 mod epub;

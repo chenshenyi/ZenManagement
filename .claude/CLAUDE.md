@@ -9,7 +9,7 @@ Kobo 以 USB 掛載在 `/Volumes/KOBOeReader` 時使用，直接寫 Kobo 上的�
 
 - `README.md` 只寫給使用者（功能、安裝、用法摘要、已知限制、備份位置），不放開發內容。
 - `docs/development.md`：環境、mise 任務、改動流程、程式結構；`docs/cli.md`：各子命令的規則、輸出、結束碼；`docs/gui.md`：視窗各頁行為。
-- Zen 在 Kobo 上的檔案格式（`library.json`、`settings.toml`、識別碼）以 Zen repo 的 `docs/formats.md` 為準，`src/zen/` 照它讀寫；改格式兩邊一起改、升 `version`。
+- Zen 在 Kobo 上的檔案格式（`library.json`、`settings.toml`、設定的 schema 與 layout、識別碼）以 Zen repo 的 `docs/formats.md` 為準，`src/zen/` 照它讀寫；改格式兩邊一起改、升 `version`。
 - 改了行為就改對應文件；使用者看得到的限制同時更新 README 的「已知限制」。
 
 ## 工作方式

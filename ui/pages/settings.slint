@@ -2,7 +2,7 @@
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { ActionButton, ButtonStyle, Caption, Card, SectionTitle } from "../widgets.slint";
+import { ActionButton, ButtonStyle, Caption, Card, SectionTitle, TextField } from "../widgets.slint";
 import { Select, Stepper, Switch } from "../controls.slint";
 import { AppState, SettingRow } from "../state.slint";
 import { TabButtonsSection } from "tabs.slint";
@@ -75,6 +75,13 @@ component SettingLine inherits Rectangle {
                 current-index: root.setting.choice;
                 selected => { AppState.settings[root.index].choice = self.current-index; }
             }
+            if root.setting.kind == 4: TextField {
+                width: 200px;
+                y: (parent.height - self.height) / 2;
+                text: root.setting.text;
+                placeholder: root.setting.default-text;
+                edited(text) => { AppState.settings[root.index].text = text; }
+            }
             if root.setting.kind == 3: Stepper {
                 width: 140px;
                 y: (parent.height - self.height) / 2;
@@ -100,7 +107,7 @@ component UnknownSettingsSection inherits VerticalLayout {
     spacing: 10px;
     padding-top: 8px;
     SectionTitle { text: "不認得的鍵"; }
-    Caption { text: "Zen 較新版本或手動加的設定，這個 app 不認得；寫回時原樣保留。"; }
+    Caption { text: "Zen 較新版本（型別這版不認得）或手動加的設定，這個 app 不能改；寫回時原樣保留。"; }
     Card {
         VerticalLayout {
             padding-top: 2px;
@@ -218,7 +225,7 @@ export component SettingsPage inherits ScrollView {
             }
         }
         Rectangle { height: 8px; }
-        TabButtonsSection { }
+        if AppState.tabs-title != "": TabButtonsSection { }
         if AppState.unknown-settings.length > 0: UnknownSettingsSection { }
     }
 }

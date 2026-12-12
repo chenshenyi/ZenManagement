@@ -1,4 +1,4 @@
-// 設定頁裡獨立的一塊：Zen 閱讀時下方的按鈕。勾選要顯示的，拖把手排由左到右的順序，上面是預覽
+// 設定頁裡獨立的一塊：清單型的設定（Zen 閱讀時下方的按鈕），標題與說明照 Kobo 上 Zen 附的 layout。勾選要顯示的，拖把手排由左到右的順序，上面是預覽
 
 import { CheckBox, DragHandle, DragList } from "../controls.slint";
 import { Theme } from "../theme.slint";
@@ -24,8 +24,8 @@ component PreviewTab inherits Rectangle {
 
 export component TabButtonsSection inherits VerticalLayout {
     spacing: 10px;
-    SectionTitle { text: "閱讀時下方的按鈕"; }
-    Caption { text: "在 Zen 裡點書頁中間時，下方分頁列的按鈕。勾選要顯示的，拖左邊的把手排順序（上面的在左邊）；可選的按鈕照 Kobo 上 Zen 附的清單。"; }
+    SectionTitle { text: AppState.tabs-title; }
+    if AppState.tabs-caption != "": Caption { text: AppState.tabs-caption; }
     Card {
         VerticalLayout {
             padding: 12px;
@@ -70,12 +70,6 @@ export component TabButtonsSection inherits VerticalLayout {
                         }
                     }
                 }
-            }
-            if AppState.tab-buttons.length == 0: Text {
-                text: AppState.tabs-note;
-                wrap: word-wrap;
-                color: Theme.secondary;
-                font-size: Theme.font-body;
             }
         }
     }

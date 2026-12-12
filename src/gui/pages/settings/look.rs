@@ -1,182 +1,19 @@
-//! 設定頁每個鍵的呈現：放在哪一區、短名稱與說明、用哪種控制項。選項跟 Zen 的「顯示調整」「燈光調整」一致
-//! （Zen 的 `data::settings` 的 `FONT_SIZES` 等），裝置上與這裡選得到的值相同；值不在選項裡時另外列出「目前的值」。
+//! 設定頁的列：照 Kobo 上 Zen 附的 layout 分區（`Settings::groups`），每個鍵用哪種控制項照 `Control::for_key`。
+//! 選單的值不在選項裡時另外列出「目前的值」。清單型（`order`）的第一個另外一塊（可拖曳排序），其他的打字。
 
-/// 設定頁的區塊：標題與說明
-pub const SECTIONS: [(&str, &str); 6] = [
-    ("閱讀排版", "只影響 EPUB。在 Zen 閱讀時「顯示調整」改的也是這幾個。"),
-    ("螢幕", "PDF 與 EPUB 都適用。"),
-    ("前光", "在 Zen 閱讀時「燈光調整」改的也是這幾個。"),
-    ("手寫", "PDF 的手寫模式。"),
-    ("書庫", "Zen 首頁書的排列順序。"),
-    ("電源", ""),
-];
+use std::iter;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Control {
-    Switch,
-    /// 選項：(存的值, 顯示的文字)
-    Select(&'static [(&'static str, &'static str)]),
-    /// 加減鈕：每次加減多少、單位
-    Stepper {
-        step: f64,
-        unit: &'static str,
-    },
-    /// 書庫的自訂欄位
-    Fields,
-}
+use super::super::strings;
+use crate::gui::ui::{SettingRow, SettingSection, TabRow};
+use crate::zen::catalog::Catalog;
+use crate::zen::settings::look::{Control, Item};
+use crate::zen::settings::schema::{Key, Kind, label};
+use crate::zen::settings::{Settings, shown};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Look {
-    pub key: &'static str,
-    /// `SECTIONS` 的第幾個
-    pub section: usize,
-    pub label: &'static str,
-    pub help: &'static str,
-    pub control: Control,
-}
-
-const FONT_SIZES: [(&str, &str); 7] = [
-    ("32", "32 px"),
-    ("36", "36 px"),
-    ("40", "40 px"),
-    ("44", "44 px"),
-    ("50", "50 px"),
-    ("56", "56 px"),
-    ("64", "64 px"),
-];
-const LINE_HEIGHTS: [(&str, &str); 6] =
-    [("1.2", "1.2 倍"), ("1.4", "1.4 倍"), ("1.6", "1.6 倍"), ("1.8", "1.8 倍"), ("2", "2 倍"), ("2.4", "2.4 倍")];
-const PARAGRAPH_SPACINGS: [(&str, &str); 6] =
-    [("0", "無"), ("0.25", "¼ 字"), ("0.5", "½ 字"), ("0.75", "¾ 字"), ("1", "1 字"), ("1.5", "1.5 字")];
-const MARGINS: [(&str, &str); 6] =
-    [("40", "40 px"), ("60", "60 px"), ("80", "80 px"), ("100", "100 px"), ("130", "130 px"), ("160", "160 px")];
-const REFRESH_EVERY: [(&str, &str); 5] =
-    [("0", "不自動重刷"), ("4", "每 4 頁"), ("8", "每 8 頁"), ("12", "每 12 頁"), ("20", "每 20 頁")];
-const ROTATIONS: [(&str, &str); 4] =
-    [("0", "直式"), ("1", "橫式（順時針轉 90°）"), ("2", "直式，上下顛倒"), ("3", "橫式（逆時針轉 90°）")];
-const PEN_WIDTHS: [(&str, &str); 5] =
-    [("2", "2 px（細）"), ("3", "3 px"), ("4", "4 px"), ("6", "6 px"), ("9", "9 px（粗）")];
-const SORTS: [(&str, &str); 4] =
-    [("recent", "最近讀的"), ("added", "加入的時間"), ("file", "檔名"), ("field", "自訂欄位")];
-const SLEEP_AFTER: [(&str, &str); 7] = [
-    ("0", "不自動休眠"),
-    ("3", "3 分鐘"),
-    ("5", "5 分鐘"),
-    ("10", "10 分鐘"),
-    ("15", "15 分鐘"),
-    ("30", "30 分鐘"),
-    ("60", "1 小時"),
-];
-const LIGHT_OFF_AFTER: [(&str, &str); 6] =
-    [("0", "不關"), ("1", "1 分鐘"), ("2", "2 分鐘"), ("3", "3 分鐘"), ("5", "5 分鐘"), ("10", "10 分鐘")];
-
-const POWER_OFF_AFTER: [(&str, &str); 7] = [
-    ("0", "不關機"),
-    ("6", "6 小時"),
-    ("12", "12 小時"),
-    ("24", "1 天"),
-    ("48", "2 天"),
-    ("72", "3 天"),
-    ("168", "1 週"),
-];
-
-/// 設定頁依這個順序列出（分頁列的按鈕另外一區）
-pub const LOOKS: [Look; 18] = [
-    Look {
-        key: "font-size", section: 0, label: "字級", help: "內文的字有多大", control: Control::Select(&FONT_SIZES)
-    },
-    Look {
-        key: "line-height",
-        section: 0,
-        label: "行高",
-        help: "自動換行時，行與行的距離（字級的倍數）",
-        control: Control::Select(&LINE_HEIGHTS),
-    },
-    Look {
-        key: "paragraph-spacing",
-        section: 0,
-        label: "段距",
-        help: "換行符（段落）之後另外空的距離，跟行高分開",
-        control: Control::Select(&PARAGRAPH_SPACINGS),
-    },
-    Look {
-        key: "vertical",
-        section: 0,
-        label: "直排",
-        help: "EPUB 由上往下、由右往左排，點左邊、往右滑是下一頁",
-        control: Control::Switch,
-    },
-    Look {
-        key: "margin", section: 0, label: "留白", help: "頁面四周空多少", control: Control::Select(&MARGINS)
-    },
-    Look {
-        key: "rotation",
-        section: 1,
-        label: "螢幕方向",
-        help: "閱讀時也能用「旋轉」「翻轉」改",
-        control: Control::Select(&ROTATIONS),
-    },
-    Look {
-        key: "full-refresh-every",
-        section: 1,
-        label: "全畫面重刷",
-        help: "翻幾頁閃一次黑白，清掉殘影",
-        control: Control::Select(&REFRESH_EVERY),
-    },
-    Look { key: "light.on", section: 2, label: "前光", help: "Zen 啟動時前光開著", control: Control::Switch },
-    Look {
-        key: "light.brightness",
-        section: 2,
-        label: "亮度",
-        help: "0～100",
-        control: Control::Stepper { step: 5.0, unit: "%" },
-    },
-    Look {
-        key: "light.warmth",
-        section: 2,
-        label: "色溫",
-        help: "0 最冷（偏藍）～10 最暖（偏橘）",
-        control: Control::Stepper { step: 1.0, unit: "" },
-    },
-    Look { key: "pen-width", section: 3, label: "筆的粗細", help: "", control: Control::Select(&PEN_WIDTHS) },
-    Look { key: "sort.by", section: 4, label: "排序", help: "", control: Control::Select(&SORTS) },
-    Look {
-        key: "sort.field",
-        section: 4,
-        label: "排序用的欄位",
-        help: "排序選「自訂欄位」時依這個欄位",
-        control: Control::Fields,
-    },
-    Look { key: "sort.descending", section: 4, label: "反向排序", help: "", control: Control::Switch },
-    Look {
-        key: "sleep-after",
-        section: 5,
-        label: "自動休眠",
-        help: "多久沒操作就休眠",
-        control: Control::Select(&SLEEP_AFTER),
-    },
-    Look {
-        key: "light-off-after",
-        section: 5,
-        label: "先關前光",
-        help: "多久沒操作先關前光，一碰就開回來；比自動休眠長就不會關",
-        control: Control::Select(&LIGHT_OFF_AFTER),
-    },
-    Look {
-        key: "power-off-after",
-        section: 5,
-        label: "自動關機",
-        help: "休眠後一直沒人叫醒就關機，按住電源鍵開機",
-        control: Control::Select(&POWER_OFF_AFTER),
-    },
-    Look {
-        key: "power-saving",
-        section: 5,
-        label: "省電模式",
-        help: "閱讀時不預先準備下一頁、下一章，翻頁可能慢一點；Zen 主選單也能切換",
-        control: Control::Switch,
-    },
-];
+pub const SWITCH: i32 = 1;
+pub const CHOICE: i32 = 2;
+pub const STEPPER: i32 = 3;
+pub const TEXT: i32 = 4;
 
 /// 數字相同就算同一個選項（設定檔裡可能寫 `44.0`）
 #[must_use]
@@ -195,17 +32,162 @@ pub fn number_text(value: f64) -> String {
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
+/// 選單的選項：(存的值, 顯示的文字)；目前的值不在選項裡時加在最後
+fn options(control: &Control, catalog: Option<&Catalog>, current: &str) -> Vec<(String, String)> {
+    let mut options: Vec<(String, String)> = match control {
+        Control::Select(choices) => choices.clone(),
+        Control::Field => iter::once((String::new(), "（不指定）".to_owned()))
+            .chain(
+                catalog
+                    .into_iter()
+                    .flat_map(|catalog| &catalog.fields)
+                    .map(|field| (field.name.clone(), field.name.clone())),
+            )
+            .collect(),
+        Control::Switch | Control::Stepper { .. } | Control::Order | Control::Text => Vec::new(),
+    };
+    if !options.iter().any(|(value, _)| same_value(value, current)) {
+        // 跟其他選項同樣的寫法：數字去掉多的小數，單位照第一個選項（「32 px」的「 px」）
+        let shown = current.parse::<f64>().map_or_else(|_| current.to_owned(), number_text);
+        let unit = options
+            .iter()
+            .find_map(|(value, label)| {
+                label.strip_prefix(value.parse::<f64>().map_or_else(|_| value.clone(), number_text).as_str())
+            })
+            .unwrap_or_default();
+        options.push((current.to_owned(), format!("{shown}{unit}（目前的值）")));
+    }
+    options
+}
+
+/// 加減鈕的範圍
+pub fn range(key: &Key) -> (f64, f64) {
+    let float = |value: i64| i32::try_from(value).map_or(if value < 0 { f64::MIN } else { f64::MAX }, f64::from);
+    match key.kind {
+        Kind::Integer { min, max } => (float(min), float(max)),
+        Kind::Float { min, max } => (min, max),
+        Kind::Bool | Kind::Choice(_) | Kind::Text | Kind::List { .. } | Kind::Unsupported(_) => (f64::MIN, f64::MAX),
+    }
+}
+
+pub fn stepped(row: &mut SettingRow, key: &Key, value: f64, unit: &str) {
+    let (min, max) = range(key);
+    row.text = number_text(value).into();
+    row.shown = format!("{}{unit}", number_text(value)).into();
+    row.can_decrease = value > min;
+    row.can_increase = value < max;
+}
+
+fn row(
+    settings: &Settings,
+    catalog: Option<&Catalog>,
+    key: &Key,
+    item: Option<&Item>,
+    control: &Control,
+) -> SettingRow {
+    let value = settings.get(&key.name);
+    let text = value.map_or_default(|value| settings.show(key, value));
+    let current = value.map_or_else(|| key.default.as_ref().map_or_default(shown), |_| text.clone());
+    let mut row = SettingRow {
+        key: key.name.as_str().into(),
+        label: item.map_or(key.name.as_str(), |item| item.label.as_str()).into(),
+        help: item.map_or("", |item| item.help.as_str()).into(),
+        text: text.as_str().into(),
+        default_text: settings.default_shown(key).into(),
+        is_default: value.is_none(),
+        ..SettingRow::default()
+    };
+    match control {
+        Control::Switch => {
+            row.kind = SWITCH;
+            row.on = current == "true";
+        }
+        Control::Stepper { unit, .. } => {
+            row.kind = STEPPER;
+            row.unit = unit.as_str().into();
+            stepped(&mut row, key, current.parse().unwrap_or_default(), unit);
+        }
+        Control::Select(_) | Control::Field => {
+            let options = options(control, catalog, &current);
+            row.kind = CHOICE;
+            row.choice = options
+                .iter()
+                .position(|(stored, _)| same_value(stored, &current))
+                .and_then(|index| i32::try_from(index).ok())
+                .unwrap_or_default();
+            row.values = strings(options.iter().map(|(stored, _)| stored.clone()));
+            row.choices = strings(options.into_iter().map(|(_, label)| label));
+        }
+        Control::Order | Control::Text => row.kind = TEXT,
+    }
+    row
+}
+
+/// 第一個清單型（`order`）的鍵：設定頁另外一塊
+pub fn order_key(settings: &Settings) -> Option<(&Key, &Item)> {
+    let groups = settings.groups();
+    let mut entries = groups.into_iter().flat_map(|group| group.entries);
+    entries.find_map(|(key, item)| match (Control::for_key(key, item), item) {
+        (Some(Control::Order), Some(item)) => Some((key, item)),
+        _ => None,
+    })
+}
+
+/// 設定頁的區塊與一般的列；沒有列的區塊不列，清單型的第一個另外一塊
+pub fn rows(settings: Option<&Settings>, catalog: Option<&Catalog>) -> (Vec<SettingSection>, Vec<SettingRow>) {
+    let Some(settings) = settings else { return (Vec::new(), Vec::new()) };
+    let separate = order_key(settings).map(|(key, _)| key.name.clone());
+    let mut sections = Vec::new();
+    let mut rows = Vec::new();
+    for group in settings.groups() {
+        let index = i32::try_from(sections.len()).unwrap_or_default();
+        let before = rows.len();
+        for (key, item) in group.entries {
+            if separate.as_ref() == Some(&key.name) {
+                continue;
+            }
+            let Some(control) = Control::for_key(key, item) else { continue };
+            rows.push(SettingRow { section: index, ..row(settings, catalog, key, item, &control) });
+        }
+        if rows.len() > before {
+            sections.push(SettingSection { index, title: group.title.into(), caption: group.caption.into() });
+        }
+    }
+    (sections, rows)
+}
+
+/// 清單型那塊：目前的依序在前（勾著），其他的接在後面
+pub fn order_rows(settings: Option<&Settings>) -> Vec<TabRow> {
+    let Some((key, item)) = settings.and_then(order_key) else { return Vec::new() };
+    let (Some(settings), Kind::List { choices, .. }) = (settings, &key.kind) else { return Vec::new() };
+    let current = settings.list(key);
+    let labels = item.labels();
+    let row = |name: &String, on| TabRow { key: name.as_str().into(), label: label(&labels, name).into(), on };
+    let hidden = choices.iter().filter(|choice| !current.contains(choice));
+    current.iter().map(|name| row(name, true)).chain(hidden.map(|name| row(name, false))).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zen::settings::{KEYS, Kind};
+    use crate::zen::settings::look::tests::sample_look;
+    use crate::zen::settings::schema::tests::sample;
 
     #[test]
-    fn every_key_except_the_tab_list_has_a_look() {
-        for key in KEYS.iter().filter(|key| !matches!(key.kind, Kind::Tabs)) {
-            assert!(LOOKS.iter().any(|look| look.key == key.name), "{} 沒有呈現方式", key.name);
-        }
-        assert!(LOOKS.iter().all(|look| look.section < SECTIONS.len()));
+    fn rows_follow_the_layout_and_the_first_list_is_separate() {
+        let settings =
+            Settings { table: toml::Table::new(), seen: None, schema: sample(), look: sample_look(), look_note: None };
+        let (sections, rows) = rows(Some(&settings), None);
+        let titles: Vec<String> = sections.iter().map(|section| section.title.to_string()).collect();
+        assert_eq!(titles, ["排版", "前光", "書庫", "其他"], "只有清單型的「分頁列」不另列一區");
+        let keys: Vec<String> = rows.iter().map(|row| row.key.to_string()).collect();
+        assert_eq!(keys, ["font-size", "rotation", "light.on", "light.warmth", "sort.by", "sort.field", "sleep-after"]);
+        assert_eq!(rows[0].kind, CHOICE);
+        assert_eq!(rows[3].kind, STEPPER, "layout 的控制項不認得：照型別");
+        assert_eq!(rows[6].section, 3);
+        let tabs: Vec<(String, bool)> =
+            order_rows(Some(&settings)).iter().map(|tab| (tab.label.to_string(), tab.on)).collect();
+        assert_eq!(tabs, [("目錄".into(), true), ("書籤".into(), true), ("跳轉".into(), true), ("翻轉".into(), false)]);
     }
 
     #[test]

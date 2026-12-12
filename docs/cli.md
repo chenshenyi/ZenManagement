@@ -178,38 +178,23 @@
 ## settings：Zen 的設定
 
 改的是 Kobo 上的 `.config/zen/settings.toml`（Zen 自己也寫這個檔；USB 連線時 Zen 沒在跑，兩邊不會同時寫）。
+哪些鍵、型別、範圍與預設照 Kobo 上 Zen 附的 `.adds/zen/settings-schema.toml`，分區、說明與每個值的文字照 `.adds/zen/settings-layout.toml`
+（格式見 Zen 的 `docs/formats.md`），這裡不寫死：Zen 加了設定，只要型別是這裡認得的就能列出、修改，不必更新 Zen Management。
+舊版 Zen 沒有 schema 時 `settings` 拒絕（exit 3），先用 `install-zen` 更新 Zen；只缺 layout 時照型別列在「其他」並附上說明。
 
-- `settings`：列出認得的鍵、目前的值（沒寫的標「預設」）與說明；不認得的鍵另外列出，原樣保留。
-- `settings set 鍵=值…`：照型別與範圍檢查（Zen 讀到型別不對的檔會整個改用預設值）。小數的鍵（`font-size`、`line-height`、
-  `paragraph-spacing`、`pen-width`）寫成浮點數（Zen 是 f32，`50` 也寫成 `50.0`），其他數字要是整數；true／false 也收 on／off、yes／no、開／關。
-  上層不是表格時（舊版的 `sort = "recent"`）換成表格。
+- `settings`：依 layout 分區（【閱讀排版】…）列出鍵、目前的值（沒寫的標「預設」）與說明；schema 有、layout 沒列的鍵放在最後的【其他】。
+  不認得的鍵另外列出，原樣保留。
+- `settings set 鍵=值…`：照 schema 的型別與範圍檢查（Zen 讀到型別不對的檔會整個改用預設值）。
+  - `float` 寫成浮點數（Zen 是 f32，`50` 也寫成 `50.0`），`integer` 要是整數；`bool` 也收 on／off、yes／no、開／關；`choice` 只收 `choices` 裡的值；`text` 原樣。
+  - `list`（例如 `tabs`）：依序列出值或 layout 的文字（例如 `目錄、翻轉` 或 `contents,flip`；不重複、至少一個、不超過 `max-items`，逗號、頓號或空白分隔）。
+  - 上層不是表格時（舊版的 `sort = "recent"`）換成表格。
 - `settings reset 鍵…`：拿掉值，讓 Zen 用預設值；空了的表格一起拿掉。全都本來就是預設值時 exit 3。
   `settings` 列出的不認得的鍵也可以用 `reset` 移除（只能移除，`set` 不收不認得的鍵）；設定檔裡沒有的鍵是用法錯誤（exit 2）。
-- 書庫的篩選（`[filter]`，每個欄位勾選多個值；含舊版的 `field`／`value`）是 Zen 正式的設定，由 Zen 管、只在 Zen 上勾選：
+- schema 裡型別這版不認得的鍵（Zen 較新）：算不認得的鍵，只列出原始值、可以 `reset`，`set` 是用法錯誤（exit 2），訊息說要更新 Zen Management。
+- schema 的 `managed` 列的表格（書庫的篩選 `[filter]`，每個欄位勾選多個值；含舊版的 `field`／`value`）由 Zen 管、只在 Zen 上勾選：
   這裡不列、不改，也不算不認得的鍵（`reset` 不收），寫回時原樣保留。
 - 寫回經 `zen::storage::write`（備份在 `backups/settings/`）；檔案格式錯時拒絕改寫（exit 3）。
-
-| 鍵 | 範圍 | 預設 |
-|---|---|---|
-| `font-size` | 16～160 | 44 |
-| `line-height` | 1～3（自動換行的行與行） | 1.6 |
-| `paragraph-spacing` | 0～3（換行符之後多空的距離，字級的倍數） | 0 |
-| `vertical` | true／false（EPUB 直排：由上往下、由右往左，點左邊、往右滑是下一頁） | false |
-| `margin` | 0～400 | 80 |
-| `pen-width` | 0.5～30 | 4 |
-| `full-refresh-every` | 0～100 | 8 |
-| `rotation` | 0～3 | 0 |
-| `sleep-after` | 0～1440（分鐘，0 不自動休眠） | 10 |
-| `light-off-after` | 0～1440（分鐘，沒操作多久先關前光，0 不關；有操作就開回來，需要 Zen 0.1.6） | 0 |
-| `power-off-after` | 0～720（小時，休眠後多久沒人叫醒就關機，0 不關機；需要 Zen 0.1.9） | 24 |
-| `power-saving` | true／false（省電模式：閱讀時不預先準備下一頁、下一章；需要 Zen 0.1.9） | false |
-| `light.on` | true／false | true |
-| `light.brightness` | 0～100 | 30 |
-| `light.warmth` | 0～10 | 3 |
-| `tabs` | 依序列出按鈕的文字或名稱（例如 `目錄、翻轉` 或 `contents,flip`；不重複，逗號、頓號或空白分隔）。可選哪些、最多幾個照 Kobo 上 Zen 附的 `.adds/zen/tabs.toml`；舊版 Zen 沒有這個檔時拒絕（exit 2），先更新 Zen | 照 `tabs.toml` 的 `default` |
-| `sort.by` | recent、added、file、field | recent |
-| `sort.field` | 文字 | 空白 |
-| `sort.descending` | true／false | false |
+- schema、layout 的 `version` 比這版認得的新時拒絕（schema）或照型別列出（layout），說明要更新 Zen Management。
 
 ## install-zen：安裝或更新 Zen
 

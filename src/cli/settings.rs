@@ -8,7 +8,6 @@ use super::library::Apply;
 use super::{Volume, print_lines, print_report};
 use crate::actions::settings::{change, open};
 use crate::problem::{Outcome, Problem};
-use crate::zen::settings::KEYS;
 
 #[derive(Debug, Args)]
 pub struct SettingsArgs {
@@ -60,19 +59,24 @@ pub fn run(args: &SettingsArgs) -> Outcome {
 
 fn list(volume: &Path) -> Outcome {
     let (layout, settings) = open(volume)?;
-    let mut lines: Vec<String> = KEYS
-        .iter()
-        .map(|key| {
+    let mut lines: Vec<String> = Vec::new();
+    for group in settings.groups() {
+        lines.push(format!("【{}】", group.title));
+        for (key, item) in group.entries {
             let value = settings
-                .get(key.name)
+                .get(&key.name)
                 .map_or_else(|| format!("{}（預設）", settings.default_shown(key)), |value| settings.show(key, value));
-            format!("{} = {value}　{}", key.name, key.label)
-        })
-        .collect();
+            let label = item.map_or_else(String::new, |item| {
+                if item.help.is_empty() { item.label.clone() } else { format!("{}：{}", item.label, item.help) }
+            });
+            lines.push(format!("{} = {value}　{label}", key.name));
+        }
+    }
     let unknown: Vec<String> = settings.unknown().into_iter().map(|(name, _)| name).collect();
     if !unknown.is_empty() {
         lines.push(format!("不認得的鍵（原樣保留）：{}", unknown.join("、")));
     }
+    lines.extend(settings.look_note);
     lines.push(format!("設定檔：{}", layout.settings().display()));
     print_lines(&lines);
     Ok(())

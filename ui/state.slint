@@ -96,8 +96,7 @@ export struct BatchRow {
     choices: [ChipLine],
 }
 
-// Zen 的一個設定；kind：0 文字、1 開關、2 選項
-// 設定頁的一列。kind：1 開關、2 選單（choices 顯示、values 存的值）、3 加減鈕（shown 顯示、text 存的值）
+// 設定頁的一列。kind：1 開關、2 選單（choices 顯示、values 存的值）、3 加減鈕（shown 顯示、text 存的值）、4 文字（text；清空是回到預設）
 export struct SettingRow {
     key: string,
     section: int,
@@ -197,8 +196,9 @@ export global AppState {
     // 不認得的鍵：label 是鍵、value 是原始值（TOML 的寫法）
     in property <[InfoRow]> unknown-settings;
     in-out property <[TabRow]> tab-buttons;
-    // 分頁列沒有按鈕可列時的說明（沒連線、Kobo 上的 Zen 沒有選項清單）
-    in-out property <string> tabs-note;
+    // 清單型設定那塊（分頁列的按鈕）的標題與說明，照 Kobo 上 Zen 附的 layout；沒有時不顯示那塊
+    in property <string> tabs-title;
+    in property <string> tabs-caption;
 
     // Kobo 與 Zen
     in property <string> zen-installed;

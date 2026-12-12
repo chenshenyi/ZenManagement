@@ -9,7 +9,7 @@ pub const CONFIG_RELATIVE: &str = ".config/zen";
 pub const DATA_RELATIVE: &str = ".local/share/zen";
 /// 找書的快取（可以整個刪掉）
 pub const CACHE_RELATIVE: &str = ".cache/zen";
-/// 記錄檔
+/// 執行時的標記（`.reboot`、`.poweroff`、`.usb`；Zen 0.1.15 起不留記錄檔）
 pub const STATE_RELATIVE: &str = ".local/state/zen";
 /// 程式本身（NickelMenu 的慣例）
 pub const PROGRAM_RELATIVE: &str = ".adds/zen";
@@ -19,7 +19,6 @@ pub const PROGRESS_DIR: &str = "progress";
 pub const INK_DIR: &str = "ink";
 pub const CATALOG_FILE: &str = "library.json";
 pub const SETTINGS_FILE: &str = "settings.toml";
-pub const LOG_FILE: &str = "zen.log";
 
 /// 某台 Kobo 上 Zen 的各個位置
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,10 +50,6 @@ impl Layout {
 
     pub fn settings(&self) -> PathBuf {
         self.config.join(SETTINGS_FILE)
-    }
-
-    pub fn log(&self) -> PathBuf {
-        self.state.join(LOG_FILE)
     }
 
     /// 一本書的閱讀進度、書籤與跳轉標記

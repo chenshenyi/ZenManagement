@@ -42,7 +42,7 @@ Rust 細則在 `.claude/rules/code/`（碰到 `.rs`、`.slint` 自動載入）�
    （`_IsDeleted='true'`、`_IsSynced='false'`，不實際刪列）；原本的書檔不動。唯讀查詢讀暫存複本。
 4. **不碰韌體擁有的目錄**：`.kobo/iink`、`.kobo/dict`、`fonts/kobo`、`.kobo/certificates`、`device.salt.conf`。
 5. **Zen 的檔案位置**（`src/zen/layout.rs`）：設定 `.config/zen/`、書庫 `.local/share/zen/`（`books/`、`library.json`、`progress/`、`ink/`）、
-   快取 `.cache/zen/`、記錄 `.local/state/zen/`、程式 `.adds/zen/`。`progress/`、`ink/` 由 Zen 寫，這裡不改。
+   快取 `.cache/zen/`、執行時的標記 `.local/state/zen/`（Zen 不留記錄檔）、程式 `.adds/zen/`。`progress/`、`ink/` 由 Zen 寫，這裡不改。
 
 ## 電腦上的檔案位置（XDG）
 

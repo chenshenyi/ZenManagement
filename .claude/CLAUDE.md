@@ -26,7 +26,7 @@ Kobo 以 USB 掛載在 `/Volumes/KOBOeReader` 時使用，直接寫 Kobo 上的�
 3. **Lint 只能更嚴**：不放寬 `Cargo.toml` 的 `[lints]` 與 `.config/clippy.toml`；例外用最小範圍的 `#[expect(..., reason = "...")]`，不寫 `#[allow]`（見 `.claude/rules/code/lints.md`）。
 4. **本機資訊不進 git**（見 `.claude/rules/repo/local-knowledge.md`）。
 5. **二進位素材走 Git LFS**（`.gitattributes`）；SVG 是文字，照一般檔案。
-6. **外部工具（OpenCC）放 mise 的 `[tools]` 固定版本**，以子行程呼叫，不放進 repo 或 .app；執行時在 `PATH`、Homebrew、mise 的 `latest` 位置找（`import::tools::find_tools`）。
+6. **不依賴使用者另外安裝的工具**：只呼叫 macOS 內建的指令（`curl`、`tar`、`ditto`、`diskutil` 等），其他功能用 Rust crate 做（簡轉繁用 ferrous-opencc，字典編進執行檔）。
 7. **所有功能都要做進視窗**：視窗只做輸入與確認，邏輯呼叫跟 CLI 相同的函式。
 
 Rust 細則在 `.claude/rules/code/`（碰到 `.rs`、`.slint` 自動載入）。

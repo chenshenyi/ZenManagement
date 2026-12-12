@@ -141,7 +141,7 @@
 - 收 EPUB、PDF、TXT；其他副檔名拒絕。書一律放在 Zen 的 `books/` 最上層（不分資料夾），同名時加「 (2)」。
 - EPUB 原樣複製。PDF 加 `--optimize-pdf` 時裁白邊、每頁畫成 Sage 螢幕大小的 4 位元灰階圖（已最佳化過的不再做；格式見「PDF 最佳化」）；
   `--repair-pdf` 包含最佳化，另外每頁拉正、拉開對比、銳利化（同 `repair-pdf`；已最佳化過的也照樣做）。
-- TXT 先轉成不帶 BOM 的 UTF-8（`--encoding auto` 依常用字判斷），預設用 OpenCC（s2twp）簡轉繁（內文、檔名與書名一起轉；找不到 opencc 就拒絕），
+- TXT 先轉成不帶 BOM 的 UTF-8（`--encoding auto` 依常用字判斷），預設用內建的 OpenCC 字典（s2twp，純 Rust 的 ferrous-opencc）簡轉繁（內文、檔名與書名一起轉），
   `--keep-simplified` 不轉；再轉成 Zen 的文字 EPUB（Zen 的 `docs/epub.md`，`zen:profile` = `text 1`、`zen:splitter` = `2`）：
   每行收合（跟 Zen 一樣：空白合成一個、中文字之間的拿掉、段首段尾的全形空白去掉），空行去掉、每行一段；
   不超過 40 字的這些行是章名（完整規則見 Zen 的 `docs/epub.md` 第 6 節）：「第＋數字＋章節回卷集部篇話幕折則冊」（`【第一章】`、`正文 第一章` 這類有裝飾或前綴的也算，

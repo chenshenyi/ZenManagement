@@ -32,7 +32,7 @@ paths:
 - CLI 與視窗共用的動作放 `actions/`：同一個函式帶 `apply: bool`，先預覽、確認後再執行，回傳 `Report`（文字行與 `pending`）。
   `cli/` 只做參數解析與印出，`gui/` 只做輸入與確認，都不另寫一份邏輯。領域邏輯放對應模組（`zen/`、`library/`、`import/`、`migrate/`、`maintenance/`、`device/`）。
 - 會跑外部工具或寫入的長工作用 `Gui::spawn`（`gui/shell.rs`）在背景執行緒跑，完成後經 `background-finished` 回 UI 執行緒，不卡住事件迴圈。
-- 外部指令（OpenCC）一律 `Command::new(程式).args([...])`，不經 shell。
+- 外部指令（macOS 內建的 `curl`、`tar`、`ditto`、`diskutil` 等）一律 `Command::new(程式).args([...])`，不經 shell。
 
 ## 4. 型別
 

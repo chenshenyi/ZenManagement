@@ -6,6 +6,7 @@ pub mod import;
 pub mod kobo;
 pub mod library;
 pub mod screensaver;
+pub mod setlist;
 pub mod settings;
 
 use std::collections::BTreeMap;
@@ -35,6 +36,7 @@ pub fn reload_all(gui: &Rc<Gui>) {
     fields::refresh(gui);
     import::refresh(gui);
     screensaver::refresh(gui);
+    setlist::refresh(gui);
     settings::load(gui);
     kobo::refresh(gui);
 }

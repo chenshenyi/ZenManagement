@@ -18,6 +18,7 @@ pub const SCREENSAVER_DIR: &str = "screensaver";
 pub const PROGRESS_DIR: &str = "progress";
 pub const INK_DIR: &str = "ink";
 pub const CATALOG_FILE: &str = "library.json";
+pub const SETLIST_FILE: &str = "setlist.json";
 pub const SETTINGS_FILE: &str = "settings.toml";
 
 /// 某台 Kobo 上 Zen 的各個位置
@@ -46,6 +47,10 @@ impl Layout {
 
     pub fn catalog(&self) -> PathBuf {
         self.data.join(CATALOG_FILE)
+    }
+
+    pub fn setlist(&self) -> PathBuf {
+        self.data.join(SETLIST_FILE)
     }
 
     pub fn settings(&self) -> PathBuf {

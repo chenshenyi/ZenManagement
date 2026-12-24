@@ -8,5 +8,6 @@ pub mod layout;
 pub mod nickelmenu;
 pub mod release;
 pub mod screensaver;
+pub mod setlist;
 pub mod settings;
 pub mod storage;

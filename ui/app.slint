@@ -2,16 +2,17 @@
 
 import { Theme } from "theme.slint";
 import { ActionButton, ButtonStyle, Caption, Icon } from "widgets.slint";
-import { AppState, BookRow, DialogKind, FieldRow, BatchRow, FilterChip, FilterGroup, FilterOption, InfoRow, PictureRow, SettingRow, TabRow, ValueRow } from "state.slint";
+import { AppState, BookRow, DialogKind, FieldRow, BatchRow, FilterChip, FilterGroup, FilterOption, InfoRow, PictureRow, SetlistPiece, SetlistSection, SettingRow, TabRow, ValueRow } from "state.slint";
 import { Dialog } from "dialog.slint";
 import { LibraryPage } from "pages/library/library.slint";
 import { FieldsPage } from "pages/fields.slint";
 import { ImportPage } from "pages/import.slint";
 import { ScreensaverPage } from "pages/screensaver.slint";
+import { SetlistPage } from "pages/setlist.slint";
 import { SettingsPage } from "pages/settings.slint";
 import { KoboPage } from "pages/kobo.slint";
 
-export { AppState, BookRow, DialogKind, FieldRow, BatchRow, FilterChip, FilterGroup, FilterOption, InfoRow, PictureRow, SettingRow, TabRow, ValueRow }
+export { AppState, BookRow, DialogKind, FieldRow, BatchRow, FilterChip, FilterGroup, FilterOption, InfoRow, PictureRow, SetlistPiece, SetlistSection, SettingRow, TabRow, ValueRow }
 
 component NavItem inherits Rectangle {
     in property <string> text;
@@ -82,6 +83,11 @@ export component AppWindow inherits Window {
                     index: 1;
                 }
                 NavItem {
+                    text: "演出清單";
+                    icon: @image-url("icons/file.svg");
+                    index: 6;
+                }
+                NavItem {
                     text: "匯入";
                     icon: @image-url("icons/import.svg");
                     index: 2;
@@ -141,6 +147,7 @@ export component AppWindow inherits Window {
             if AppState.page == 3: ScreensaverPage { }
             if AppState.page == 4: SettingsPage { }
             if AppState.page == 5: KoboPage { }
+            if AppState.page == 6: SetlistPage { }
         }
     }
     if AppState.dialog != DialogKind.none: Dialog {

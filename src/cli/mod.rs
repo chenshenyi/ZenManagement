@@ -7,6 +7,7 @@ mod import;
 mod library;
 mod marks;
 mod screensaver;
+mod setlist;
 mod settings;
 
 use std::path::{Path, PathBuf};
@@ -76,6 +77,8 @@ enum Command {
     Marks(marks::MarksArgs),
     /// 列出、加入或移除 Zen 的螢幕保護圖（沒有子命令時列出）
     Screensaver(screensaver::ScreensaverArgs),
+    /// 列出或修改演出清單（沒有子命令時列出）
+    Setlist(setlist::SetlistArgs),
     /// 列出或修改 Zen 的設定（沒有子命令時列出）
     Settings(settings::SettingsArgs),
     /// 安裝或更新 Kobo 上的 Zen（.adds/zen 與 `NickelMenu` 的選單項目，沒有 `NickelMenu` 時一起放它的安裝檔；預設只預覽）
@@ -161,6 +164,7 @@ pub fn run(cli: &Cli) -> Outcome {
         Command::RebuildNovel(args) => library::rebuild_novels(args),
         Command::Marks(args) => marks::run(args),
         Command::Screensaver(args) => screensaver::run(args),
+        Command::Setlist(args) => setlist::run(args),
         Command::Settings(args) => settings::run(args),
         Command::InstallZen { volume, from, apply } => {
             let source = from.clone().map_or(Source::Latest, Source::Folder);

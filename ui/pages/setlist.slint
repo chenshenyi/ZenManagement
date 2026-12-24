@@ -1,0 +1,148 @@
+// 演出清單：場次與曲序。改動先記在視窗裡，按「儲存…」預覽、確認後一次寫回 Kobo。
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { DragHandle, DragList, Select } from "../controls.slint";
+import { ActionButton, ButtonStyle, Caption, Card, SectionTitle, TextField } from "../widgets.slint";
+import { AppState, SetlistSection } from "../state.slint";
+
+component SectionCard inherits Card {
+    in property <SetlistSection> section;
+    in property <int> index;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            name := TextField {
+                horizontal-stretch: 1;
+                text: root.section.name;
+                accepted(text) => { AppState.setlist-rename-section(root.index, text); }
+            }
+            ActionButton {
+                text: "改名";
+                visible: name.text != root.section.name;
+                clicked => { AppState.setlist-rename-section(root.index, name.text); }
+            }
+            ActionButton {
+                text: "上移";
+                enabled: root.index > 0;
+                clicked => { AppState.setlist-move-section(root.index, root.index - 1); }
+            }
+            ActionButton {
+                text: "下移";
+                enabled: root.index + 1 < AppState.setlist-sections.length;
+                clicked => { AppState.setlist-move-section(root.index, root.index + 1); }
+            }
+            ActionButton {
+                text: "刪除場次";
+                kind: ButtonStyle.danger;
+                clicked => { AppState.setlist-remove-section(root.index); }
+            }
+        }
+        list := DragList {
+            count: root.section.pieces.length;
+            pitch: 40px;
+            gap: 8px;
+            top: 0px;
+            reorder(from, to) => { AppState.setlist-move-piece(root.index, from, to); }
+            VerticalLayout {
+                spacing: 8px;
+                for piece[position] in root.section.pieces: HorizontalLayout {
+                    height: 32px;
+                    spacing: 8px;
+                    opacity: list.from == position ? 0.5 : 1;
+                    DragHandle {
+                        label: piece.title;
+                        moved(distance) => { list.drag(position, distance); }
+                        dropped(distance) => { list.drop(position, distance); }
+                        step(delta) => {
+                            if position + delta >= 0 && position + delta < root.section.pieces.length {
+                                AppState.setlist-move-piece(root.index, position, position + delta);
+                            }
+                        }
+                    }
+                    Text {
+                        text: (position + 1) + ". " + piece.title;
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    ActionButton {
+                        text: "拿掉";
+                        kind: ButtonStyle.ghost;
+                        clicked => { AppState.setlist-remove-piece(root.index, position); }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            choice := Select {
+                horizontal-stretch: 1;
+                model: AppState.setlist-choices;
+                placeholder: "沒有符合的書";
+            }
+            ActionButton {
+                text: "加到這一場";
+                enabled: choice.current-index >= 0 && choice.current-index < AppState.setlist-choices.length;
+                clicked => { AppState.setlist-add-piece(root.index, choice.current-index); }
+            }
+        }
+    }
+}
+
+export component SetlistPage inherits VerticalLayout {
+    padding: Theme.page-padding;
+    spacing: 12px;
+    SectionTitle { text: "演出清單"; }
+    Caption { text: "Zen 主選單勾「演出清單」後照這裡的場次與曲序列出；翻過一首的頭尾會接同一場的前後首。"; }
+    if AppState.setlist-problem != "": Caption { text: AppState.setlist-problem; }
+    TextField {
+        placeholder: "搜尋要加的書（書名或檔名）";
+        edited(text) => { AppState.setlist-search(text); }
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: 12px;
+            alignment: start;
+            for section[index] in AppState.setlist-sections: SectionCard {
+                section: section;
+                index: index;
+            }
+            if AppState.setlist-sections.length == 0: Caption {
+                text: AppState.connected ? "還沒有場次，在下面新增。" : "Kobo 沒有連線。";
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        new-name := TextField {
+            horizontal-stretch: 1;
+            placeholder: "新場次的名稱，例如：第一場";
+        }
+        ActionButton {
+            text: "新增場次";
+            enabled: AppState.connected && new-name.text != "";
+            clicked => {
+                AppState.setlist-add-section(new-name.text);
+                new-name.text = "";
+            }
+        }
+        ActionButton {
+            text: "還原";
+            kind: ButtonStyle.ghost;
+            enabled: AppState.setlist-dirty;
+            clicked => { AppState.setlist-revert(); }
+        }
+        ActionButton {
+            text: "儲存…";
+            kind: ButtonStyle.primary;
+            enabled: AppState.setlist-dirty;
+            clicked => { AppState.setlist-save(); }
+        }
+    }
+}

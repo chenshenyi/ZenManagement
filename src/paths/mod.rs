@@ -23,6 +23,8 @@ const BACKUPS_DIR: &str = "backups";
 pub const DB_BACKUP_DIR: &str = "db";
 /// Zen 書目（`library.json`）的備份
 pub const CATALOG_BACKUP_DIR: &str = "catalog";
+/// 演出清單的備份
+pub const SETLIST_BACKUP_DIR: &str = "setlist";
 /// Zen 設定（`settings.toml`）的備份
 pub const SETTINGS_BACKUP_DIR: &str = "settings";
 /// Zen 進度檔（書籤、跳轉標記；`progress/<識別碼>.json`）的備份，每本書一個資料夾

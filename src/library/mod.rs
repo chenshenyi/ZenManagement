@@ -6,6 +6,7 @@ pub mod marks;
 pub mod order;
 pub mod removing;
 pub mod replacing;
+pub mod setlist;
 #[cfg(test)]
 mod tests;
 pub mod values;

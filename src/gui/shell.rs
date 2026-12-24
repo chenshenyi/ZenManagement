@@ -52,6 +52,7 @@ pub struct State {
     /// 篩選選單裡展開的欄位
     pub filter_open: BTreeSet<String>,
     pub import_files: Vec<PathBuf>,
+    pub setlist: pages::setlist::Draft,
     pub busy: bool,
 }
 

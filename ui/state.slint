@@ -136,6 +136,16 @@ export struct PictureRow {
     image: image,
 }
 
+// 演出清單的一首與一個場次
+export struct SetlistPiece {
+    title: string,
+}
+
+export struct SetlistSection {
+    name: string,
+    pieces: [SetlistPiece],
+}
+
 export struct InfoRow {
     label: string,
     value: string,
@@ -188,6 +198,13 @@ export global AppState {
 
     // 螢幕保護
     in property <[PictureRow]> screensavers;
+
+    // 演出清單
+    in property <[SetlistSection]> setlist-sections;
+    // 「加到這一場」的下拉選單（依搜尋篩過的書名）
+    in property <[string]> setlist-choices;
+    in property <bool> setlist-dirty;
+    in property <string> setlist-problem;
 
     // 設定
     in-out property <[SettingRow]> settings;
@@ -261,6 +278,17 @@ export global AppState {
 
     callback screensaver-add();
     callback screensaver-remove(string);
+
+    callback setlist-search(string);
+    callback setlist-add-section(string);
+    callback setlist-rename-section(int, string);
+    callback setlist-remove-section(int);
+    callback setlist-move-section(int, int);
+    callback setlist-add-piece(int, int);
+    callback setlist-remove-piece(int, int);
+    callback setlist-move-piece(int, int, int);
+    callback setlist-revert();
+    callback setlist-save();
 
     callback settings-save();
     callback settings-revert();

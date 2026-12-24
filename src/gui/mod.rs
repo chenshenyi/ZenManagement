@@ -16,7 +16,7 @@ use slint::{ComponentHandle as _, SharedString, Timer, TimerMode};
 
 use crate::device::layout::DEFAULT_VOLUME;
 use crate::problem::{Outcome, Problem};
-use pages::{batch, fields, import, kobo, library, screensaver, settings};
+use pages::{batch, fields, import, kobo, library, screensaver, setlist, settings};
 use shell::Gui;
 use ui::{AppState, AppWindow, DialogKind};
 
@@ -100,6 +100,27 @@ fn connect_others(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_check_update, |gui| kobo::check_update(&gui));
 }
 
+fn connect_setlist(gui: &Rc<Gui>, globals: &AppState<'_>) {
+    on!(gui, globals, on_setlist_search, |gui, text: SharedString| setlist::search(&gui, &text));
+    on!(gui, globals, on_setlist_add_section, |gui, name: SharedString| setlist::add_section(&gui, &name));
+    on!(gui, globals, on_setlist_rename_section, |gui, section: i32, name: SharedString| {
+        setlist::rename_section(&gui, section, &name);
+    });
+    on!(gui, globals, on_setlist_remove_section, |gui, section: i32| setlist::remove_section(&gui, section));
+    on!(gui, globals, on_setlist_move_section, |gui, from: i32, to: i32| setlist::move_section(&gui, from, to));
+    on!(gui, globals, on_setlist_add_piece, |gui, section: i32, choice: i32| {
+        setlist::add_piece(&gui, section, choice);
+    });
+    on!(gui, globals, on_setlist_remove_piece, |gui, section: i32, piece: i32| {
+        setlist::remove_piece(&gui, section, piece);
+    });
+    on!(gui, globals, on_setlist_move_piece, |gui, section: i32, from: i32, to: i32| {
+        setlist::move_piece(&gui, section, from, to);
+    });
+    on!(gui, globals, on_setlist_revert, |gui| setlist::revert(&gui));
+    on!(gui, globals, on_setlist_save, |gui| setlist::save(&gui));
+}
+
 fn connect(gui: &Rc<Gui>, globals: &AppState<'_>) {
     on!(gui, globals, on_go_to_page, |gui, page: i32| gui.globals().set_page(page));
     on!(gui, globals, on_reload, |gui| gui.reload());
@@ -110,6 +131,7 @@ fn connect(gui: &Rc<Gui>, globals: &AppState<'_>) {
     connect_library(gui, globals);
     connect_fields(gui, globals);
     connect_others(gui, globals);
+    connect_setlist(gui, globals);
 }
 
 /// Kobo 接上或拔掉時重新讀取（執行中不動）

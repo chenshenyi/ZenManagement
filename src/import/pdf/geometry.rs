@@ -76,6 +76,11 @@ pub fn crop_boxes(scans: &[PageScan]) -> Vec<Rect> {
         .collect()
 }
 
+/// 像素數換成浮點數
+pub fn to_f64(value: usize) -> f64 {
+    f64::from(u32::try_from(value).unwrap_or(u32::MAX))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

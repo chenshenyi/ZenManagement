@@ -13,7 +13,7 @@ use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::vello_cpu::{Pixmap, RasterizerSettings, RenderContext, Resources, TargetInit};
 use hayro::{RenderCache, RenderSettings, render_into};
 
-use super::geometry::{PageScan, round_to};
+use super::geometry::{PageScan, round_to, to_f64};
 
 /// PDF 沒有內嵌中日文字型時改用 macOS 內建的黑體（依序找第一個存在的）；hayro 內建的只有西文標準字型
 const CJK_FALLBACK_FONTS: [&str; 2] =
@@ -120,10 +120,6 @@ pub fn content_pixels(gray: &Gray) -> Option<(usize, usize, usize, usize)> {
     let (x0, x1) = dark_span(&columns)?;
     let (y0, y1) = dark_span(&rows)?;
     Some((x0, y0, x1, y1))
-}
-
-fn to_f64(value: usize) -> f64 {
-    f64::from(u32::try_from(value).unwrap_or(u32::MAX))
 }
 
 /// 用長邊 `SCAN_LONG_SIDE` 像素的小圖找出頁面有內容的範圍（點）

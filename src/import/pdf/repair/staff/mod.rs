@@ -17,6 +17,7 @@ use groups::Staff;
 #[cfg(test)]
 mod tests;
 
+use crate::import::pdf::geometry::to_f64;
 use crate::import::pdf::render::Gray;
 
 /// 比這個暗算墨
@@ -33,10 +34,6 @@ const LEVEL_DRIFT: f64 = 1.5;
 const CLEAR_MARGIN: f64 = 1.0;
 /// 直向連續暗像素比線粗多不超過這麼多才算細的橫向筆畫
 const THIN_EXTRA: usize = 2;
-
-fn to_f64(value: usize) -> f64 {
-    f64::from(u32::try_from(value).unwrap_or(u32::MAX))
-}
 
 #[expect(
     clippy::as_conversions,

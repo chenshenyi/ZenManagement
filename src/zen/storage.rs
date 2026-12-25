@@ -36,6 +36,14 @@ pub struct Write<'a> {
 
 /// 寫入；成功時回傳備份（原本沒有檔案時是 None）
 pub fn write(request: &Write<'_>) -> Outcome<Option<PathBuf>> {
+    write_with(request, |source, target| replace_with(source, target, || Ok(())))
+}
+
+/// `replace` 是換上新內容的做法；測試用它模擬換到一半失敗
+fn write_with(
+    request: &Write<'_>,
+    replace: impl FnOnce(&Path, &Path) -> Result<(), String>,
+) -> Outcome<Option<PathBuf>> {
     let target = request.target;
     let shown = target.display();
     if fingerprint(target)?.as_deref() != request.seen {
@@ -56,30 +64,36 @@ pub fn write(request: &Write<'_>) -> Outcome<Option<PathBuf>> {
     };
     let local = tempfile::NamedTempFile::new().map_err(|error| Problem::Fatal(error.to_string()))?;
     fs::write(local.path(), request.bytes).map_err(|error| Problem::Fatal(error.to_string()))?;
-    replace_with(local.path(), target, || Ok(()))
-        .map_err(|reason| Problem::Fatal(format!("寫入 {shown} 失敗（Kobo 上的檔案沒有變更）：{reason}")))?;
+    if let Err(reason) = replace(local.path(), target) {
+        let failed = format!("寫入 {shown} 失敗：{reason}");
+        // FAT 上 rename 覆蓋不是原子的：確定原本的內容還在，才能說沒有變更
+        if fingerprint(target).is_ok_and(|now| now.as_deref() == request.seen) {
+            return Err(Problem::Fatal(format!("{failed}（Kobo 上的檔案沒有變更）")));
+        }
+        return Err(restore(target, backup.as_deref(), &failed));
+    }
     if fs::read(target).is_ok_and(|written| written == request.bytes) {
         rotate_backups(request.backups, BACKUPS_KEPT, request.naming);
         return Ok(backup);
     }
-    Err(restore(target, backup.as_deref()))
+    Err(restore(target, backup.as_deref(), &format!("寫入 {shown} 後讀回的內容不符")))
 }
 
-/// 寫後比對不符：換回備份（原本沒有檔案時刪掉）
-fn restore(target: &Path, backup: Option<&Path>) -> Problem {
+/// 寫壞了：換回備份（原本沒有檔案時刪掉）
+fn restore(target: &Path, backup: Option<&Path>, failed: &str) -> Problem {
     let shown = target.display();
     let restored = backup.map_or_else(
         || fs::remove_file(target).map_err(|error| error.to_string()),
         |backup| replace_with(backup, target, || Ok(())),
     );
     match (restored, backup) {
-        (Ok(()), _) => Problem::Restored(format!("寫入 {shown} 後讀回的內容不符，已還原成寫入前的內容。")),
+        (Ok(()), _) => Problem::Restored(format!("{failed}，已還原成寫入前的內容。")),
         (Err(reason), Some(backup)) => Problem::RestoreFailed(format!(
-            "寫入 {shown} 後讀回的內容不符，還原也失敗（{reason}）。\n請手動把備份 {} 複製回 {shown}。",
+            "{failed}，還原也失敗（{reason}）。\n請手動把備份 {} 複製回 {shown}。",
             backup.display()
         )),
         (Err(reason), None) => {
-            Problem::RestoreFailed(format!("寫入 {shown} 後讀回的內容不符，刪除也失敗（{reason}）；請手動刪掉它。"))
+            Problem::RestoreFailed(format!("{failed}，刪掉 {shown} 也失敗（{reason}）；請手動刪掉它。"))
         }
     }
 }
@@ -103,6 +117,26 @@ mod tests {
         let backup = write(&second).unwrap().unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"two");
         assert_eq!(fs::read(backup).unwrap(), b"one");
+    }
+
+    #[test]
+    fn a_failed_replace_restores_unless_the_old_content_is_intact() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("library.json");
+        fs::write(&target, "old").unwrap();
+        let seen = fingerprint(&target).unwrap();
+        let backups = directory.path().join("backups");
+        let request =
+            Write { target: &target, bytes: b"new", seen: seen.as_deref(), backups: &backups, naming: NAMING };
+        let untouched = write_with(&request, |_, _| Err("rename".to_owned())).unwrap_err();
+        assert!(matches!(&untouched, Problem::Fatal(message) if message.contains("沒有變更")), "{untouched:?}");
+        // rename 回錯而且原檔已經不在
+        let lost = write_with(&request, |_, written| {
+            fs::remove_file(written).unwrap();
+            Err("rename".to_owned())
+        });
+        assert!(matches!(lost, Err(Problem::Restored(_))), "{lost:?}");
+        assert_eq!(fs::read(&target).unwrap(), b"old");
     }
 
     #[test]

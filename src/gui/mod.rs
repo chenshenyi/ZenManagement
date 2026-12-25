@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use slint::{ComponentHandle as _, SharedString, Timer, TimerMode};
+use slint::{CloseRequestResponse, ComponentHandle as _, SharedString, Timer, TimerMode};
 
 use crate::device::layout::DEFAULT_VOLUME;
 use crate::problem::{Outcome, Problem};
@@ -159,5 +159,11 @@ pub fn run() -> Outcome {
     connect(&gui, &gui.globals());
     gui.reload();
     let _watching = watch(&gui);
+    // 寫入中途關掉視窗會中斷寫入：等做完再關
+    let closing = Rc::downgrade(&gui);
+    gui.app.window().on_close_requested(move || {
+        let busy = closing.upgrade().is_some_and(|window| window.state.borrow().busy);
+        if busy { CloseRequestResponse::KeepWindowShown } else { CloseRequestResponse::HideWindow }
+    });
     gui.app.run().map_err(|error| Problem::Fatal(format!("視窗發生錯誤：{error}")))
 }

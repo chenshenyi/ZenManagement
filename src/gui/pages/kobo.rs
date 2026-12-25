@@ -9,6 +9,7 @@ use super::model;
 use crate::actions::{self, Report, eject_kobo, eject_warning, locations};
 use crate::gui::shell::{After, Gui, Work};
 use crate::gui::ui::{DialogKind, InfoRow};
+use crate::maintenance::plan_clean;
 use crate::paths::Local;
 use crate::problem::Problem;
 use crate::update::{self, CURRENT_VERSION, bundle};
@@ -80,7 +81,8 @@ pub fn migrate(gui: &Rc<Gui>) {
 
 pub fn clean(gui: &Rc<Gui>) {
     let volume = gui.volume();
-    gui.propose("清理", "清理", true, Arc::new(move |apply| actions::clean(&volume, apply)));
+    let plan = plan_clean(&volume);
+    gui.propose("清理", "清理", true, Arc::new(move |apply| actions::clean_planned(&volume, &plan, apply)));
 }
 
 /// 退出：上次寫入中斷留下檔案時先問

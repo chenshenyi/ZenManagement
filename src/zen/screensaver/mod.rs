@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::device::database::remove_if_exists;
-use crate::device::layout::disk_usage;
+use crate::device::layout::{disk_usage, unique_name};
 use crate::device::report::format_size;
 use crate::library::removing::{copy_out, free_path, removed_dir};
 use crate::paths::{Local, display};
@@ -60,18 +60,6 @@ pub struct Addition {
     pub name: String,
 }
 
-/// 檔名已被用掉時加「 (2)」
-fn unique(stem: &str, taken: &BTreeSet<String>) -> String {
-    let wanted = format!("{stem}.png");
-    if !taken.contains(&wanted) {
-        return wanted;
-    }
-    (2..=taken.len() + 2)
-        .map(|number| format!("{stem} ({number}).png"))
-        .find(|name| !taken.contains(name))
-        .unwrap_or(wanted)
-}
-
 /// 檢查來源、算出檔名；不讀圖、不寫任何東西
 pub fn plan(layout: &Layout, sources: &[PathBuf]) -> Outcome<Vec<Addition>> {
     let mut taken: BTreeSet<String> = list(layout).into_iter().map(|picture| picture.name).collect();
@@ -85,7 +73,7 @@ pub fn plan(layout: &Layout, sources: &[PathBuf]) -> Outcome<Vec<Addition>> {
             return Err(Problem::Usage(format!("找不到 {}", source.display())));
         }
         let stem = source.file_stem().unwrap_or_default().to_string_lossy().into_owned();
-        let name = unique(&stem, &taken);
+        let name = unique_name(&format!("{stem}.png"), &taken);
         taken.insert(name.clone());
         additions.push(Addition { source: source.clone(), name });
     }

@@ -270,7 +270,7 @@ Kobo 的 `.kobo/KoboRoot.tgz`（暫存檔 rename、寫後比對，失敗時刪�
 | `section-remove <場次> <節>`、`section-move <場次> <節> --position <n>` | 刪除節（最後一節不能刪）、調整順序 |
 | `add <場次> [--section <節>] --book <書>…` | 加到那一節最後面（書用路徑、識別碼或書名找，同 `set`） |
 | `remove <場次> <第幾首> [--section <節>]` | 拿掉（不動書檔） |
-| `move <場次> <第幾首> [--section <節>] --position <n>` 或 `--to-section <節>` | 調整曲序，或移到另一節最後面 |
+| `move <場次> <第幾首> [--section <節>] --position <n>` 或 `--to-section <節> [--position <n>]` | 調整曲序，或移到另一節（沒給位置是最後面） |
 
 書被改名或換過內容（`repair-pdf`、`rebuild-novel`）後，清單依識別碼或路徑對回去；移除的書留在清單裡標「找不到書檔」
 （Zen 不列），加回來就接上。

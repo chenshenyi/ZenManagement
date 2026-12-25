@@ -1,0 +1,129 @@
+// 拖曳排序：把手、清單狀態與輔助線；`DragScroll` 是可以捲動的版本（列高固定 32px 加 8px 間距，拖到上下邊緣時自動捲動）
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Icon } from "widgets.slint";
+
+// 拖曳排序的把手（⋮⋮）：按住上下拖，`moved` 回報離按下的地方多遠，放開時 `dropped`。
+// 整列怎麼換位置、輔助線畫在哪由清單決定（`DragList`）；鍵盤與輔助工具用 increment／decrement 一次移一格
+export component DragHandle inherits Rectangle {
+    in property <string> label;
+    callback moved(length);
+    callback dropped(length);
+    callback step(int);
+    accessible-role: button;
+    accessible-label: "拖曳排序 " + root.label;
+    accessible-action-increment => { root.step(1); }
+    accessible-action-decrement => { root.step(-1); }
+    width: 24px;
+    border-radius: 4px;
+    background: touch.pressed ? Theme.field : transparent;
+    Icon {
+        icon: @image-url("icons/grip.svg");
+        tint: touch.pressed || touch.has-hover ? Theme.secondary : Theme.tertiary;
+        size: 16px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+    touch := TouchArea {
+        mouse-cursor: self.pressed ? grabbing : grab;
+        moved => { root.moved(self.mouse-y - self.pressed-y); }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                root.dropped(self.mouse-y - self.pressed-y);
+            }
+        }
+    }
+}
+
+// 拖曳排序的清單狀態與輔助線：列高相同（`pitch` 是一列加間距）。拖著第 `from` 列時，
+// `slot` 是要插進去的縫（0～列數），在縫上畫一條主色的線；放開時回報移到第幾個（拿掉原本那列後的位置）
+export component DragList inherits Rectangle {
+    in property <int> count;
+    in property <length> pitch;
+    // 第一列的上緣（清單的 padding）與列間距
+    in property <length> top;
+    in property <length> gap;
+    callback reorder(int, int);
+    out property <int> from: -1;
+    out property <length> offset;
+    // 輔助線畫在哪個縫；清單要讓某些列只能落在特定位置時改寫（拖整節）
+    pure callback snap(int, int) -> int;
+    snap(from, slot) => { slot }
+    private property <int> slot: Math.max(0, Math.min(root.count,
+        Math.round((root.from * root.pitch + root.pitch / 2 + root.offset) / root.pitch)));
+    // 插在原本的上下縫等於沒動
+    private property <bool> changes: root.from >= 0 && root.slot != root.from && root.slot != root.from + 1;
+    public function drag(index: int, distance: length) {
+        root.from = index;
+        root.offset = distance;
+    }
+    public function drop(index: int, distance: length) {
+        root.from = index;
+        root.offset = distance;
+        if root.changes {
+            root.reorder(index, root.slot > index ? root.slot - 1 : root.slot);
+        }
+        root.from = -1;
+        root.offset = 0;
+    }
+    // 拖到一半清單自己捲動了 `distance`
+    public function scrolled(distance: length) {
+        root.offset += distance;
+    }
+    @children
+    if root.changes: Rectangle {
+        x: 4px;
+        width: root.width - 8px;
+        y: root.top + root.snap(root.from, root.slot) * root.pitch - root.gap / 2 - 1.5px;
+        height: 3px;
+        border-radius: 1.5px;
+        background: Theme.accent;
+    }
+}
+
+export component DragScroll inherits ScrollView {
+    in property <int> count;
+    callback reorder(int, int);
+    pure callback snap(int, int) -> int;
+    snap(from, slot) => { slot }
+    out property <int> from: list.from;
+    private property <length> pitch: 40px;
+    // 靠邊緣這麼近就開始捲
+    private property <length> edge: 40px;
+    // 拖著的那一列在看得到的範圍裡的上緣
+    private property <length> dragged: list.from * root.pitch + list.offset + root.content-y;
+    private property <length> lowest: min(0px, root.visible-height - root.content-height);
+    private property <length> step: root.dragged < root.edge / 2 ? 10px : root.dragged > root.visible-height - root.edge ? -10px : 0px;
+    content-height: list.height;
+    public function to-top() {
+        root.content-y = 0;
+    }
+    public function drag(index: int, distance: length) {
+        list.drag(index, distance);
+    }
+    public function drop(index: int, distance: length) {
+        list.drop(index, distance);
+    }
+    Timer {
+        interval: 30ms;
+        running: list.from >= 0 && root.step != 0px;
+        triggered => {
+            // 不能捲超過頭尾
+            list.scrolled(root.content-y - max(root.lowest, min(0px, root.content-y + root.step)));
+            root.content-y = max(root.lowest, min(0px, root.content-y + root.step));
+        }
+    }
+    list := DragList {
+        y: 0;
+        width: root.visible-width - 4px;
+        height: root.count * root.pitch;
+        count: root.count;
+        pitch: root.pitch;
+        gap: 8px;
+        top: 4px;
+        reorder(from, to) => { root.reorder(from, to); }
+        snap(from, slot) => { root.snap(from, slot) }
+        @children
+    }
+}

@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use super::super::model;
-use crate::actions::setlist::{edit, open};
+use crate::actions::setlist::{edit_opened, open};
 use crate::gui::shell::Gui;
 use crate::gui::ui::{BookConcert, BookSection};
 use crate::library::setlist::Change;
@@ -43,7 +43,7 @@ pub fn toggle(gui: &Rc<Gui>, concert: i32, section: i32) {
     if state.busy {
         return;
     }
-    if state.setlist.dirty {
+    if state.setlist.dirty() {
         drop(state);
         gui.show_error(TITLE, "「演出清單」頁有還沒儲存的修改，請先到那一頁儲存或還原。");
         return;
@@ -56,14 +56,14 @@ pub fn toggle(gui: &Rc<Gui>, concert: i32, section: i32) {
     let (Ok(concert), Ok(section)) = (usize::try_from(concert), usize::try_from(section)) else { return };
     gui.spawn(
         move || {
-            let (_, loaded) = open(&volume)?;
+            let (session, loaded) = open(&volume)?;
             let found = loaded.setlist.concerts.get(concert).and_then(|found| found.sections.get(section));
             let change = if found.is_some_and(|found| found.books.iter().any(|piece| piece.id == id)) {
                 Change::RemoveBook(concert, section, id)
             } else {
                 Change::Add(concert, section, vec![Piece { id, file }])
             };
-            edit(&volume, &change, true)
+            edit_opened(&session, &loaded, &change, true)
         },
         |gui, result| {
             if let Err(problem) = result {

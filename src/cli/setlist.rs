@@ -99,13 +99,13 @@ enum SetlistAction {
         #[command(flatten)]
         apply: Apply,
     },
-    /// 調整曲序；給 --to-section 時移到那一節最後面
+    /// 調整曲序；給 --to-section 時移到那一節（沒給 --position 是最後面）
     Move {
         concert: NonZeroUsize,
         number: NonZeroUsize,
         #[arg(long, default_value = "1")]
         section: NonZeroUsize,
-        #[arg(long, required_unless_present = "to_section", conflicts_with = "to_section")]
+        #[arg(long, required_unless_present = "to_section")]
         position: Option<NonZeroUsize>,
         #[arg(long)]
         to_section: Option<NonZeroUsize>,
@@ -159,7 +159,7 @@ pub fn run(args: &SetlistArgs) -> Outcome {
             let (concert, section, number) = (at(*concert), at(*section), at(*number));
             let change = to_section.map_or_else(
                 || Change::Move(concert, section, number, position.map_or(number, at)),
-                |to| Change::Transfer(concert, section, number, at(to)),
+                |to| Change::Transfer(concert, section, number, at(to), position.map(at)),
             );
             (change, apply)
         }

@@ -12,9 +12,15 @@ use crate::zen::setlist::{Loaded, Piece, Setlist};
 /// 讀書庫與清單；清單裡的書依現在的檔案更新過
 pub fn open(volume: &Path) -> Outcome<(Session, Loaded)> {
     let session = Session::open(volume)?;
+    let loaded = load(&session)?;
+    Ok((session, loaded))
+}
+
+/// 書庫已經讀好時只讀清單
+pub fn load(session: &Session) -> Outcome<Loaded> {
     let mut loaded = Setlist::load(&session.layout)?;
     loaded.setlist.follow(&session.files);
-    Ok((session, loaded))
+    Ok(loaded)
 }
 
 /// 清單裡一首顯示的名稱；書檔不在時標明
@@ -50,12 +56,17 @@ pub fn lines(session: &Session, setlist: &Setlist) -> Vec<String> {
 /// 把整份清單寫回；`seen` 是改之前讀到的雜湊（期間被別處改過就拒絕）。預覽列出寫入後的清單
 pub fn save(volume: &Path, setlist: &Setlist, seen: Option<&str>, apply: bool) -> Outcome<Report> {
     let (session, current) = open(volume)?;
+    write(&session, &current, setlist, seen, apply)
+}
+
+fn write(session: &Session, current: &Loaded, setlist: &Setlist, seen: Option<&str>, apply: bool) -> Outcome<Report> {
     if current.seen.as_deref() != seen {
         return Err(Problem::Refused("Kobo 上的演出清單在讀取之後被改過，沒有寫入；請重新讀取後再試。".to_owned()));
     }
+    let setlist = &tidy(setlist)?;
     setlist.check_zen(&session.layout)?;
     let mut shown = vec!["演出清單會改成：".to_owned()];
-    shown.extend(lines(&session, setlist));
+    shown.extend(lines(session, setlist));
     if !apply {
         let pending = *setlist != current.setlist;
         return Ok(Report { lines: shown, pending });
@@ -65,9 +76,30 @@ pub fn save(volume: &Path, setlist: &Setlist, seen: Option<&str>, apply: bool) -
     Ok(finish(shown, done, backup.as_deref(), "演出清單"))
 }
 
+/// 名稱去掉頭尾空白；視窗打字時可以暫時清空，場次沒有名稱時不寫
+fn tidy(setlist: &Setlist) -> Outcome<Setlist> {
+    let mut setlist = setlist.clone();
+    for concert in &mut setlist.concerts {
+        concert.name = concert.name.trim().to_owned();
+        if concert.name.is_empty() {
+            return Err(Problem::Refused("場次要有名稱；沒有變更。".to_owned()));
+        }
+        for section in &mut concert.sections {
+            section.name = section.name.trim().to_owned();
+        }
+    }
+    Ok(setlist)
+}
+
 /// 命令列的單一修改
 pub fn edit(volume: &Path, change: &Change, apply: bool) -> Outcome<Report> {
-    let (_, mut loaded) = open(volume)?;
-    change_setlist(&mut loaded.setlist, change).map_err(|reason| Problem::Refused(format!("{reason}；沒有變更。")))?;
-    save(volume, &loaded.setlist, loaded.seen.as_deref(), apply)
+    let (session, loaded) = open(volume)?;
+    edit_opened(&session, &loaded, change, apply)
+}
+
+/// 同 [`edit`]，用呼叫端剛讀好的書庫與清單
+pub fn edit_opened(session: &Session, loaded: &Loaded, change: &Change, apply: bool) -> Outcome<Report> {
+    let mut setlist = loaded.setlist.clone();
+    change_setlist(&mut setlist, change).map_err(|reason| Problem::Refused(format!("{reason}；沒有變更。")))?;
+    write(session, loaded, &setlist, loaded.seen.as_deref(), apply)
 }

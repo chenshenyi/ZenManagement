@@ -90,7 +90,7 @@
   在背景下載 Zen 最新的 release，再預覽、確認後安裝；下載不到就失敗，Kobo 不變。
 - 「重新安裝 NickelMenu…」同 [`install-nickelmenu`](cli.md#install-nickelmenu安裝-nickelmenu)。
 - 從 Kobo 原廠書庫搬移：「預覽搬移…」（[`migrate`](cli.md#migrate從-kobo-搬移)；勾「保留 Kobo 的書櫃」等於 `--keep-shelves`）。
-- 清理：「預覽清理…」（[`clean`](cli.md#clean清理-macos-的殘留)）。
+- 清理：「預覽清理…」（[`clean`](cli.md#clean清理-macos-的殘留)）。確認後只刪預覽列出的項目，之後才丟進垃圾桶的不動。
 - 檔案位置（[`paths`](cli.md#paths)），「在 Finder 顯示備份」。
 - Zen 管理：這個 app 的版本。「檢查更新…」（[`self-update`](cli.md#self-update更新這個-app)，不需要接 Kobo）先在背景查最新的版本，
   已是最新版時直接顯示結果；有新版時預覽、按「更新並重新打開」後下載並取代 app，成功後用 `open -n` 開新版、結束目前的。
@@ -100,3 +100,4 @@
 ## 退出
 
 導覽列的「退出 Kobo」（[`eject`](cli.md#eject退出-kobo)）。上次寫入中斷留下檔案時先列出、問要不要照樣退出（等於 `--ignore-interrupted`）。
+背景還在寫 Kobo 時不開始其他寫入（含退出），關視窗也要等寫完。

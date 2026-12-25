@@ -124,12 +124,24 @@ impl Gui {
         self.show(DialogKind::Error, title, &[message.to_owned()]);
     }
 
+    /// 背景正在讀寫時不開始另一個寫入（含退出 Kobo）：兩個寫入共用暫存檔、後者會照舊內容寫
+    fn refuse_while_busy(&self, title: &str) -> bool {
+        let busy = self.state.borrow().busy;
+        if busy {
+            self.show(DialogKind::Result, title, &["上一個動作還沒做完，請稍候再試。".to_owned()]);
+        }
+        busy
+    }
+
     /// 先預覽：沒有東西可做時直接顯示結果，否則問要不要執行
     pub fn propose(self: &Rc<Self>, title: &str, confirm: &str, danger: bool, work: Work) {
         self.propose_then(title, confirm, danger, work, None);
     }
 
     pub fn propose_then(self: &Rc<Self>, title: &str, confirm: &str, danger: bool, work: Work, after: Option<After>) {
+        if self.refuse_while_busy(title) {
+            return;
+        }
         match work(false) {
             Err(problem) => self.show_error(title, problem.message()),
             Ok(report) if !report.pending => self.show(DialogKind::Result, title, &report.lines),
@@ -153,6 +165,9 @@ impl Gui {
 
     /// 執行（不預覽）：在背景跑，完成後顯示結果並重新讀取
     pub fn execute(self: &Rc<Self>, title: String, work: Work, after: Option<After>) {
+        if self.refuse_while_busy(&title) {
+            return;
+        }
         self.show(DialogKind::Busy, &format!("{title}…"), &[]);
         *self.running_after.borrow_mut() = after;
         self.spawn(

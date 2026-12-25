@@ -1,5 +1,6 @@
 //! Kobo 磁碟的目錄結構與路徑轉換。
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use nix::sys::statvfs::statvfs;
@@ -87,6 +88,20 @@ pub fn disk_usage(volume: &Path) -> Outcome<DiskUsage> {
     })
 }
 
+/// 檔名已被用掉時加「 (2)」「 (3)」…（加在副檔名前）。FAT 不分大小寫，只有大小寫不同也算用掉
+pub fn unique_name(wanted: &str, taken: &BTreeSet<String>) -> String {
+    let lower: BTreeSet<String> = taken.iter().map(|name| name.to_lowercase()).collect();
+    let free = |name: &str| !lower.contains(&name.to_lowercase());
+    if free(wanted) {
+        return wanted.to_owned();
+    }
+    let (stem, suffix) = wanted.rfind('.').map_or((wanted, ""), |dot| wanted.split_at(dot));
+    (2..=taken.len() + 2)
+        .map(|number| format!("{stem} ({number}){suffix}"))
+        .find(|name| free(name))
+        .unwrap_or_else(|| wanted.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,5 +145,12 @@ mod tests {
             sidecar(Path::new("/v/.kobo/KoboReader.sqlite"), WAL_SUFFIX),
             PathBuf::from("/v/.kobo/KoboReader.sqlite-wal")
         );
+    }
+
+    #[test]
+    fn unique_names_ignore_case() {
+        let taken = BTreeSet::from(["Song.PDF".to_owned(), "song (2).pdf".to_owned()]);
+        assert_eq!(unique_name("song.pdf", &taken), "song (3).pdf");
+        assert_eq!(unique_name("other.pdf", &taken), "other.pdf");
     }
 }

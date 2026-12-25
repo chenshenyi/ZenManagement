@@ -103,6 +103,10 @@ pub fn shared_values(state: &State, field: &str) -> Vec<String> {
 /// `batch` 時改勾選的書（先預覽再確認）；否則改選到的那本，直接存檔（沒有確認框，失敗時顯示原因）
 pub fn pick(gui: &Rc<Gui>, field: &str, value: &str, remove: bool, batch: bool) {
     let state = gui.state.borrow();
+    // 上一次按的還在寫：兩個寫入共用暫存檔
+    if state.busy {
+        return;
+    }
     let Some(definition) = state.session.as_ref().and_then(|session| session.catalog.field(field)) else { return };
     let mode = match (remove, definition.multiple()) {
         (true, _) => Mode::Remove,

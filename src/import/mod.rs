@@ -15,14 +15,14 @@ use std::slice;
 
 use jiff::Timestamp;
 
-use crate::device::layout::{book_stem, disk_usage};
+use crate::device::layout::{book_stem, disk_usage, unique_name};
 use crate::device::report::format_size;
 use crate::library::Session;
-use crate::library::values::{Mode, set};
+use crate::library::values::{Mode, change, set};
 use crate::paths::Local;
 use crate::problem::{Outcome, Problem};
 use crate::zen::books::{copy_in, remove_copies};
-use crate::zen::catalog::Entry;
+use crate::zen::catalog::{Catalog, Entry, Field};
 use crate::zen::identity;
 use crate::zen::support;
 use converters::{TextEncoding, Traditional, decode_text};
@@ -73,18 +73,6 @@ pub struct Item {
     pub target: String,
 }
 
-/// 檔名已被用掉時加「 (2)」
-fn unique(wanted: &str, taken: &BTreeSet<String>) -> String {
-    if !taken.contains(wanted) {
-        return wanted.to_owned();
-    }
-    let (stem, suffix) = wanted.rfind('.').map_or((wanted, ""), |dot| wanted.split_at(dot));
-    (2..=taken.len() + 2)
-        .map(|number| format!("{stem} ({number}){suffix}"))
-        .find(|name| !taken.contains(name))
-        .unwrap_or_default()
-}
-
 /// 檢查來源、欄位值與工具，算出檔名（都在 `books/` 最上層）；不寫任何東西
 pub fn plan(session: &Session, sources: &[PathBuf], options: &Options) -> Outcome<Vec<Item>> {
     // 欄位值先在一份複本上試寫，有錯在預覽就擋下
@@ -112,7 +100,7 @@ pub fn plan(session: &Session, sources: &[PathBuf], options: &Options) -> Outcom
             (Format::Epub | Format::Pdf, _) => name,
         };
         // 書一律放在 `books/` 最上層，不分資料夾
-        let target = unique(&name, &taken);
+        let target = unique_name(&name, &taken);
         taken.insert(target.clone());
         items.push(Item { source: source.clone(), format, target });
     }
@@ -173,12 +161,32 @@ fn prepare(item: &Item, options: &Options, work: &Path) -> Outcome<PathBuf> {
     }
 }
 
+/// 書目加一本；書目裡已經有這本（書檔不見了）時沿用那一筆與它的值
+fn add_entry(catalog: &mut Catalog, entry: Entry, options: &Options) -> Outcome {
+    let found = catalog.books.iter().position(|old| old.id == entry.id);
+    let at = if let Some(at) = found {
+        if let Some(old) = catalog.books.get_mut(at) {
+            old.file = entry.file;
+        }
+        at
+    } else {
+        catalog.books.push(entry);
+        catalog.books.len() - 1
+    };
+    for (field, value) in &options.values {
+        let multiple = catalog.field(field).is_some_and(Field::multiple);
+        let mode = if multiple { Mode::Add } else { Mode::Replace };
+        change(catalog, at, field, mode, slice::from_ref(value)).map_err(Problem::Usage)?;
+    }
+    Ok(())
+}
+
 /// 匯入；回傳略過的（已經在書庫的）書
 pub fn apply(session: &Session, items: &[Item], options: &Options, local: &Local) -> Outcome<Vec<String>> {
     support::check(&session.layout.volume)?;
     let mut catalog = session.catalog.clone();
+    // 只略過書檔還在的：書目裡有、檔案不見的書要能匯回來
     let mut known: BTreeSet<String> = session.files.iter().map(|(_, id)| id.clone()).collect();
-    known.extend(catalog.books.iter().map(|entry| entry.id.clone()));
     let added = u64::try_from(Timestamp::now().as_second()).unwrap_or_default();
     let mut prepared: Vec<(PathBuf, &Item, tempfile::TempDir)> = Vec::new();
     let mut skipped = Vec::new();
@@ -214,11 +222,7 @@ pub fn apply(session: &Session, items: &[Item], options: &Options, local: &Local
         }
         copied.push(target);
         let id = identity::of_file(file).map_err(|error| Problem::Fatal(error.to_string()))?;
-        catalog.books.push(Entry { id, file: item.target.clone(), added, values: BTreeMap::new() });
-        let last = catalog.books.len() - 1;
-        for (field, value) in &options.values {
-            set(&mut catalog, last, field, Mode::Add, slice::from_ref(value)).map_err(Problem::Usage)?;
-        }
+        add_entry(&mut catalog, Entry { id, file: item.target.clone(), added, values: BTreeMap::new() }, options)?;
     }
     if !copied.is_empty()
         && let Err(problem) = session.save(&catalog, local)

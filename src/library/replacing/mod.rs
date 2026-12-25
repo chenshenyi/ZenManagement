@@ -2,7 +2,7 @@
 //!
 //! 書的識別碼由內容算出（`identity`），換了內容就換了識別碼，所以：
 //! 1. 原檔先複製到電腦的 `<資料>/zen-management/backups/books/<日期>/` 並比對雜湊；
-//! 2. 新識別碼的 `progress/`、`ink/` 先寫好（換算過的，或原樣複製；已經有的不覆蓋）。舊識別碼的留著，從備份放回原檔時還在；
+//! 2. 新識別碼的 `progress/`、`ink/` 先寫好（換算過的，或原樣複製；之前留下的備份到電腦後換掉）。舊識別碼的留著，從備份放回原檔時還在；
 //! 3. 書檔以暫存檔 rename 取代、寫後比對；
 //! 4. 書目裡這本的識別碼換成新的（欄位與值不動），經 `Session::save` 寫回。
 //!
@@ -64,11 +64,8 @@ pub fn read_json(path: &Path) -> Outcome<Option<Value>> {
         .map_err(|error| Problem::Fatal(format!("{} 不是 Zen 寫的 JSON：{error}", path.display())))
 }
 
-/// 寫成暫存檔再改名；目標已存在時不寫
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    if path.exists() {
-        return Ok(());
-    }
+/// 寫成暫存檔再改名
+fn write_over(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| format!("建不了 {}：{error}", parent.display()))?;
     }
@@ -82,17 +79,32 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     written.map_err(|error| format!("寫入 {}：{error}", path.display()))
 }
 
-/// 新識別碼的進度或筆跡：換算過的寫進去，否則複製舊的（沒有舊的就不寫）
-fn carry(old: &Path, new: &Path, converted: Option<&Value>) -> Result<(), String> {
+/// 新識別碼的進度或筆跡換成目前這本的：換算過的寫進去，否則複製舊的（沒有舊的就刪掉之前留下的）。
+/// 原本就有的先備份到 `saved`，記進 `replaced`，後面的步驟失敗時換回
+fn carry(
+    old: &Path,
+    new: &Path,
+    converted: Option<&Value>,
+    saved: &Path,
+    replaced: &mut Vec<(PathBuf, PathBuf)>,
+) -> Result<(), String> {
+    if new.exists() {
+        let name = new.file_name().unwrap_or_default().to_string_lossy();
+        let backup = free_path(saved, &name);
+        copy_out(new, &backup)?;
+        replaced.push((new.to_path_buf(), backup));
+    }
     let bytes = match converted {
         Some(value) => serde_json::to_vec(value).map_err(|error| error.to_string())?,
         None => match fs::read(old) {
             Ok(bytes) => bytes,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                return remove_if_exists(new).map_err(|failed| format!("刪不掉 {}：{failed}", new.display()));
+            }
             Err(error) => return Err(format!("讀不到 {}：{error}", old.display())),
         },
     };
-    write_new(new, &bytes)
+    write_over(new, &bytes)
 }
 
 /// 把 bytes 寫成 target：先寫到電腦上的暫存檔，再經 `replace_with` 換上去並比對
@@ -121,10 +133,10 @@ fn restore(replaced: &[(PathBuf, PathBuf)]) -> Vec<String> {
 fn failed_with_restore(message: &str, replaced: &[(PathBuf, PathBuf)], directory: &Path) -> Problem {
     let unrestored = restore(replaced);
     if unrestored.is_empty() {
-        return Problem::Fatal(format!("{message}；已換掉的書檔都從備份換回（備份在 {}）。", directory.display()));
+        return Problem::Fatal(format!("{message}；已換掉的檔案都從備份換回（備份在 {}）。", directory.display()));
     }
     Problem::Fatal(format!(
-        "{message}；這些書檔換不回去，請從 {} 手動放回：{}",
+        "{message}；這些檔案換不回去，請從 {} 手動放回：{}",
         directory.display(),
         unrestored.join("、")
     ))
@@ -147,16 +159,23 @@ pub fn replace(session: &Session, replacements: &[Replacement], local: &Local) -
         backups.push(target);
     }
     let mut ids = Vec::new();
+    let mut replaced: Vec<(PathBuf, PathBuf)> = Vec::new();
     for replacement in replacements {
         let (old, new) = (&replacement.book.id, identity::of_bytes(&replacement.bytes));
-        if *old != new {
-            carry(&layout.progress(old), &layout.progress(&new), replacement.progress.as_ref())
-                .and_then(|()| carry(&layout.ink(old), &layout.ink(&new), replacement.ink.as_ref()))
-                .map_err(|reason| Problem::Fatal(format!("搬 {} 的閱讀進度失敗：{reason}", replacement.book.file)))?;
+        // 書庫裡另一本的內容剛好就是新內容時，它的進度與筆跡不動
+        if *old != new && session.files.iter().all(|(_, id)| *id != new) {
+            let (progress, ink) = (replacement.progress.as_ref(), replacement.ink.as_ref());
+            let saved = |kind: &str| directory.join(kind);
+            let carried =
+                carry(&layout.progress(old), &layout.progress(&new), progress, &saved("progress"), &mut replaced)
+                    .and_then(|()| carry(&layout.ink(old), &layout.ink(&new), ink, &saved("ink"), &mut replaced));
+            if let Err(reason) = carried {
+                let message = format!("搬 {} 的閱讀進度失敗：{reason}", replacement.book.file);
+                return Err(failed_with_restore(&message, &replaced, &directory));
+            }
         }
         ids.push((old.clone(), new));
     }
-    let mut replaced: Vec<(PathBuf, PathBuf)> = Vec::new();
     for (replacement, backup) in replacements.iter().zip(&backups) {
         let target = layout.book(&replacement.book.file);
         if let Err(reason) = put(&replacement.bytes, &target) {
@@ -180,3 +199,6 @@ pub fn replace(session: &Session, replacements: &[Replacement], local: &Local) -
     }
     Ok(directory)
 }
+
+#[cfg(test)]
+mod tests;

@@ -25,6 +25,9 @@ export component ValueEditor inherits VerticalLayout {
                 }
             }
             TextField {
+                // 打過字後綁定就斷了；換模式、點標籤改了值要跟著重填
+                property <string> wanted: row.text;
+                changed wanted => { self.text = self.wanted; }
                 text: row.text;
                 placeholder: row.hint;
                 edited(value) => { root.rows[index].text = value; }

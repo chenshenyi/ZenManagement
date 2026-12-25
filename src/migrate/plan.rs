@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::kobo::{KoboBook, KoboLibrary};
-use crate::device::layout::{BOOKS_DIR, book_stem, posix_parts};
+use crate::device::layout::{BOOKS_DIR, book_stem, posix_parts, unique_name};
 use crate::device::natural::natural_order;
 use crate::problem::{Outcome, Problem};
 use crate::zen::books::is_book;
@@ -96,18 +96,6 @@ fn add_fields(catalog: &mut Catalog, wanted: Vec<Field>) -> Outcome<Vec<String>>
 /// 放在 Zen 書檔資料夾的哪裡：一律放最上層，不保留 Kobo 上的資料夾
 fn target_for(relative: &str) -> String {
     posix_parts(relative).last().copied().unwrap_or_default().to_owned()
-}
-
-/// 檔名已被用掉時加「 (2)」「 (3)」…（加在副檔名前）
-fn unique_target(wanted: &str, taken: &BTreeSet<String>) -> String {
-    if !taken.contains(wanted) {
-        return wanted.to_owned();
-    }
-    let (stem, suffix) = wanted.rfind('.').map_or((wanted, ""), |dot| wanted.split_at(dot));
-    (2..=taken.len() + 2)
-        .map(|number| format!("{stem} ({number}){suffix}"))
-        .find(|candidate| !taken.contains(candidate))
-        .unwrap_or_default()
 }
 
 fn text(value: &str) -> Vec<Value> {
@@ -215,7 +203,7 @@ pub fn plan(volume: &Path, kobo: &KoboLibrary, loaded: &Catalog, existing: &Exis
             adopted.push(path.clone());
             path.clone()
         } else {
-            let target = unique_target(&target_for(&book.relative), &taken);
+            let target = unique_name(&target_for(&book.relative), &taken);
             taken.insert(target.clone());
             copies.push(Copy { from: book.relative.clone(), source, target: target.clone(), size: metadata.len() });
             target
@@ -272,7 +260,7 @@ mod tests {
         assert_eq!(target_for("Books/甲.pdf"), "甲.pdf");
         assert_eq!(target_for(".kobo/google_drive/講義.pdf"), "講義.pdf");
         let taken: BTreeSet<String> = ["甲.pdf".to_owned(), "甲 (2).pdf".to_owned()].into();
-        assert_eq!(unique_target("甲.pdf", &taken), "甲 (3).pdf");
-        assert_eq!(unique_target("乙.pdf", &taken), "乙.pdf");
+        assert_eq!(unique_name("甲.pdf", &taken), "甲 (3).pdf");
+        assert_eq!(unique_name("乙.pdf", &taken), "乙.pdf");
     }
 }

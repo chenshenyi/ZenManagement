@@ -1,7 +1,7 @@
 //! 匯入 EPUB、PDF、txt 到假的 Zen 書庫。
 
 use crate::zen::support::{MIN_ZEN, install_zen};
-use std::fs;
+use std::{fs, slice};
 
 use super::*;
 use crate::zen::catalog::{Field, FieldType, Show, Value};
@@ -78,4 +78,45 @@ fn imports_simplified_txt_as_traditional_epub() {
     let contains = |text: &str| epub.windows(text.len()).any(|window| window == text.as_bytes());
     assert!(contains("這是我們的軟體"), "內文轉成台灣用字");
     assert!(!contains("这是"), "不留簡體");
+}
+
+#[test]
+fn a_book_whose_file_is_gone_can_be_imported_again() {
+    let root = tempfile::tempdir().unwrap();
+    let volume = root.path().join("volume");
+    fs::create_dir_all(volume.join(".kobo")).unwrap();
+    install_zen(&volume, MIN_ZEN);
+    let local = Local::under(&root.path().join("mac"));
+    let session = Session::open(&volume).unwrap();
+    let mut catalog = session.catalog.clone();
+    catalog.fields.push(Field { name: "書櫃".to_owned(), kind: FieldType::Tag, show: Show::None, filter: true });
+    catalog.fields.push(Field { name: "作者".to_owned(), kind: FieldType::Text, show: Show::Detail, filter: false });
+    session.save(&catalog, &local).unwrap();
+    let source = root.path().join("甲.epub");
+    fs::write(&source, "甲").unwrap();
+    let value = |field: &str, text: &str| (field.to_owned(), text.to_owned());
+    let mut options = Options {
+        encoding: TextEncoding::Auto,
+        traditional: false,
+        optimize_pdf: false,
+        repair_pdf: false,
+        values: vec![value("書櫃", "小說"), value("作者", "舊作者")],
+    };
+    let import = |chosen: &Options| {
+        let opened = Session::open(&volume).unwrap();
+        let items = plan(&opened, slice::from_ref(&source), chosen).unwrap();
+        apply(&opened, &items, chosen, &local).unwrap()
+    };
+    assert_eq!(import(&options), Vec::<String>::new());
+    fs::remove_file(Session::open(&volume).unwrap().layout.book("甲.epub")).unwrap();
+
+    options.values = vec![value("作者", "新作者")];
+    assert_eq!(import(&options), Vec::<String>::new(), "書檔不見了就能匯回來");
+
+    let after = Session::open(&volume).unwrap();
+    assert_eq!(after.catalog.books.len(), 1, "沿用原本那一筆");
+    let book = after.find("甲").unwrap();
+    assert_eq!(book.values["書櫃"], [Value::Text("小說".to_owned())], "原本的值還在");
+    assert_eq!(book.values["作者"], [Value::Text("新作者".to_owned())], "單一值的欄位換掉");
+    assert_eq!(import(&options).len(), 1, "書檔還在的照舊略過");
 }

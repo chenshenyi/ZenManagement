@@ -179,6 +179,10 @@ pub fn save(gui: &Rc<Gui>) {
         let Some(field) = session.catalog.field(&row.field) else {
             continue;
         };
+        // 沒改過的欄位不重新拆：值本身可能含有「、」「,」
+        if row.text == row.current && row_mode(row.mode) == Mode::Replace {
+            continue;
+        }
         let given = split_values(&row.text, field.multiple());
         let mode = if field.multiple() { row_mode(row.mode) } else { Mode::Replace };
         let current: Vec<String> =

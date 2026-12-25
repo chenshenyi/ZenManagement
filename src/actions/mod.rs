@@ -13,7 +13,7 @@ use std::path::Path;
 
 use crate::device::database::EJECT_NOTICE;
 use crate::device::eject::{EJECTED_NOTICE, eject, interrupted_leftovers, interrupted_lines};
-use crate::maintenance::{apply_clean, clean_plan_lines, plan_clean};
+use crate::maintenance::{CleanPlan, apply_clean, clean_plan_lines, plan_clean};
 use crate::migrate::report::{done_lines, preview_lines};
 use crate::migrate::{apply as apply_migration, preview as preview_migration};
 use crate::paths::{Local, display};
@@ -118,14 +118,18 @@ const START_HINT: &str =
 
 /// 清理 macOS 的殘留；中途失敗時已完成的步驟接在錯誤訊息後面
 pub fn clean(volume: &Path, apply: bool) -> Outcome<Report> {
+    clean_planned(volume, &plan_clean(volume), apply)
+}
+
+/// 照掃描好的名單清理：視窗確認後刪的就是預覽列的那些（之後才丟進垃圾桶的不刪）
+pub fn clean_planned(volume: &Path, plan: &CleanPlan, apply: bool) -> Outcome<Report> {
     require_kobo(volume)?;
-    let plan = plan_clean(volume);
-    let mut lines = clean_plan_lines(volume, &plan, apply);
+    let mut lines = clean_plan_lines(volume, plan, apply);
     if !apply {
         return Ok(Report::preview(lines));
     }
     let mut messages = Vec::new();
-    match apply_clean(volume, &plan, &mut |line| messages.push(line)) {
+    match apply_clean(volume, plan, &mut |line| messages.push(line)) {
         Ok(()) => {
             lines.extend(messages);
             Ok(Report::done(lines))

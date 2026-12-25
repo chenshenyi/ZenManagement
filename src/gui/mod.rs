@@ -101,21 +101,35 @@ fn connect_others(gui: &Rc<Gui>, globals: &AppState<'_>) {
 }
 
 fn connect_setlist(gui: &Rc<Gui>, globals: &AppState<'_>) {
-    on!(gui, globals, on_setlist_search, |gui, text: SharedString| setlist::search(&gui, &text));
-    on!(gui, globals, on_setlist_add_section, |gui, name: SharedString| setlist::add_section(&gui, &name));
-    on!(gui, globals, on_setlist_rename_section, |gui, section: i32, name: SharedString| {
-        setlist::rename_section(&gui, section, &name);
+    on!(gui, globals, on_setlist_add_concert, |gui, name: SharedString| setlist::add_concert(&gui, &name));
+    on!(gui, globals, on_setlist_rename_concert, |gui, concert: i32, name: SharedString| {
+        setlist::rename_concert(&gui, concert, &name);
     });
-    on!(gui, globals, on_setlist_remove_section, |gui, section: i32| setlist::remove_section(&gui, section));
-    on!(gui, globals, on_setlist_move_section, |gui, from: i32, to: i32| setlist::move_section(&gui, from, to));
-    on!(gui, globals, on_setlist_add_piece, |gui, section: i32, choice: i32| {
-        setlist::add_piece(&gui, section, choice);
+    on!(gui, globals, on_setlist_remove_concert, |gui, concert: i32| setlist::remove_concert(&gui, concert));
+    on!(gui, globals, on_setlist_move_concert, |gui, from: i32, to: i32| setlist::move_concert(&gui, from, to));
+    on!(gui, globals, on_setlist_add_section, |gui, concert: i32, name: SharedString| {
+        setlist::add_section(&gui, concert, &name);
     });
-    on!(gui, globals, on_setlist_remove_piece, |gui, section: i32, piece: i32| {
-        setlist::remove_piece(&gui, section, piece);
+    on!(gui, globals, on_setlist_rename_section, |gui, concert: i32, section: i32, name: SharedString| {
+        setlist::rename_section(&gui, concert, section, &name);
     });
-    on!(gui, globals, on_setlist_move_piece, |gui, section: i32, from: i32, to: i32| {
-        setlist::move_piece(&gui, section, from, to);
+    on!(gui, globals, on_setlist_remove_section, |gui, concert: i32, section: i32| {
+        setlist::remove_section(&gui, concert, section);
+    });
+    on!(gui, globals, on_setlist_move_section, |gui, concert: i32, from: i32, to: i32| {
+        setlist::move_section(&gui, concert, from, to);
+    });
+    on!(gui, globals, on_setlist_remove_piece, |gui, concert: i32, section: i32, piece: i32| {
+        setlist::remove_piece(&gui, concert, section, piece);
+    });
+    on!(gui, globals, on_setlist_move_piece, |gui, concert: i32, section: i32, from: i32, to: i32| {
+        setlist::move_piece(&gui, concert, section, from, to);
+    });
+    on!(gui, globals, on_setlist_transfer_piece, |gui, concert: i32, section: i32, piece: i32, to: i32| {
+        setlist::transfer_piece(&gui, concert, section, piece, to);
+    });
+    on!(gui, globals, on_concert_toggle, |gui, concert: i32, section: i32| {
+        library::concerts::toggle(&gui, concert, section);
     });
     on!(gui, globals, on_setlist_revert, |gui| setlist::revert(&gui));
     on!(gui, globals, on_setlist_save, |gui| setlist::save(&gui));

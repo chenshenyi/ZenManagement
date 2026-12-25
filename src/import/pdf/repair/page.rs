@@ -7,7 +7,7 @@ use hayro::hayro_syntax::page::Page;
 use hayro::kurbo::Rect;
 
 use super::{background, clarify, crop, resize, staff, straighten};
-use crate::import::pdf::geometry::round_to;
+use crate::import::pdf::geometry::{round_to, to_f64};
 use crate::import::pdf::output_pixels;
 use crate::import::pdf::render::{Gray, content_pixels, page_size, render_region};
 use crate::import::pdf::writing::{EncodedImage, OutputPage};
@@ -18,10 +18,6 @@ const LONG_SIDE: f64 = 2880.0;
 const SCAN_SIDE: f64 = 480.0;
 /// 內容四周留的空白：寬、高較短者的比例
 const MARGIN: f64 = 0.02;
-
-fn to_f64(value: usize) -> f64 {
-    f64::from(u32::try_from(value).unwrap_or(u32::MAX))
-}
 
 /// 原頁面到修復後頁面的對應：原頁面畫成 `pixels` 大，繞中心轉 `degrees` 度，再裁出 `bounds`（像素）
 #[derive(Debug, Clone, Copy, PartialEq)]

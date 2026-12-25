@@ -94,6 +94,16 @@ pub fn unescape(text: &str) -> String {
             "quot" => Some('"'),
             "apos" => Some('\''),
             "nbsp" => Some('\u{a0}'),
+            // 跟 Zen 認得的一樣（`document/markup.rs`）
+            "hellip" => Some('…'),
+            "mdash" => Some('—'),
+            "ndash" => Some('–'),
+            "ldquo" => Some('“'),
+            "rdquo" => Some('”'),
+            "lsquo" => Some('‘'),
+            "rsquo" => Some('’'),
+            "middot" => Some('·'),
+            "copy" => Some('©'),
             _ => name
                 .strip_prefix("#x")
                 .or_else(|| name.strip_prefix("#X"))
@@ -142,11 +152,16 @@ fn blocks(xhtml: &str, pictures: &mut bool) -> Vec<Block> {
     while let Some(start) = rest.find('<') {
         current.push_str(rest.get(..start).unwrap_or_default());
         let after = rest.get(start + 1..).unwrap_or_default();
+        // 註解裡可以有「>」
+        if let Some(comment) = after.strip_prefix("!--") {
+            rest = comment.split_once("-->").map_or("", |(_, following)| following);
+            continue;
+        }
         let Some(end) = after.find('>') else { break };
         let tag = after.get(..end).unwrap_or_default();
         rest = after.get(end + 1..).unwrap_or_default();
         let (name, closing) = tag_name(tag);
-        if !closing && SKIPPED.contains(&name.as_str()) {
+        if !closing && !tag.ends_with('/') && SKIPPED.contains(&name.as_str()) {
             rest = rest.find(&format!("</{name}")).and_then(|close| rest.get(close..)).unwrap_or_default();
         } else if PICTURES.contains(&name.as_str()) {
             *pictures = true;
@@ -267,6 +282,15 @@ mod tests {
         assert_eq!(attribute(r#"item id="c1" href="a&amp;b.xhtml""#, "href").as_deref(), Some("a&b.xhtml"));
         assert_eq!(attribute(r#"itemref xidref="x" idref="y""#, "idref").as_deref(), Some("y"));
         assert_eq!(attribute(r#"idref="c1" id="x""#, "id").as_deref(), Some("x"), "id 不會對到 idref");
+    }
+
+    #[test]
+    fn comments_and_self_closing_tags_do_not_swallow_text() {
+        let xhtml =
+            "<body><p>甲<!-- a > b --></p><script src=\"x.js\"/><style/><p>乙&hellip;&ldquo;丙&rdquo;</p></body>";
+        let found = blocks(xhtml, &mut false);
+        let texts: Vec<&str> = found.iter().map(|block| block.text.as_str()).collect();
+        assert_eq!(texts, ["甲", "乙…“丙”"]);
     }
 
     #[test]

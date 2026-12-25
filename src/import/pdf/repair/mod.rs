@@ -13,6 +13,7 @@ mod staff;
 
 use std::collections::HashMap;
 
+use crate::import::pdf::geometry::to_f64;
 use crate::import::pdf::render::Gray;
 
 /// 最多拉正幾度；超過的多半是故意斜放的頁面，不動
@@ -32,10 +33,6 @@ const SHARPEN: f64 = 0.8;
 
 fn index(gray: &Gray, x: usize, y: usize) -> usize {
     y * usize::from(gray.width) + x
-}
-
-fn to_f64(value: usize) -> f64 {
-    f64::from(u32::try_from(value).unwrap_or(u32::MAX))
 }
 
 #[expect(

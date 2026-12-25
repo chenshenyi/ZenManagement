@@ -79,8 +79,7 @@ struct RawKey {
 }
 
 /// 數字（整數也收）
-fn number(value: Option<&Value>) -> Option<f64> {
-    let value = value?;
+pub fn number(value: &Value) -> Option<f64> {
     value.as_float().or_else(|| value.as_integer().and_then(|integer| i32::try_from(integer).ok()).map(f64::from))
 }
 
@@ -88,7 +87,7 @@ impl RawKey {
     fn kind(&self) -> Kind {
         let incomplete = || Kind::Unsupported(format!("{}（欄位不齊）", self.kind));
         match self.kind.as_str() {
-            "float" => match (number(self.min.as_ref()), number(self.max.as_ref())) {
+            "float" => match (self.min.as_ref().and_then(number), self.max.as_ref().and_then(number)) {
                 (Some(min), Some(max)) => Kind::Float { min, max },
                 _ => incomplete(),
             },

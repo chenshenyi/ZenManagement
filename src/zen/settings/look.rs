@@ -7,7 +7,7 @@ use std::io::ErrorKind;
 use serde::Deserialize;
 use toml::Value;
 
-use super::schema::{Key, Kind};
+use super::schema::{Key, Kind, number};
 use super::shown;
 use crate::zen::layout::Layout;
 
@@ -105,11 +105,6 @@ impl Item {
     pub fn labels(&self) -> Vec<(String, String)> {
         self.options.iter().map(|choice| (shown(&choice.value), choice.label.clone())).collect()
     }
-}
-
-/// 數字（整數也收）
-fn number(value: &Value) -> Option<f64> {
-    value.as_float().or_else(|| value.as_integer().and_then(|integer| i32::try_from(integer).ok()).map(f64::from))
 }
 
 impl Control {

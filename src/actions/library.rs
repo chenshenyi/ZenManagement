@@ -299,6 +299,7 @@ mod tests {
     use crate::problem::{EXIT_REFUSED, EXIT_USAGE};
     use crate::zen::catalog::{FieldType, Show};
     use crate::zen::layout::Layout;
+    use crate::zen::support::{MIN_ZEN, install_zen};
 
     fn session() -> (tempfile::TempDir, Session) {
         let root = tempfile::tempdir().unwrap();
@@ -309,6 +310,7 @@ mod tests {
         for name in ["甲.epub", "乙.epub", "丙.pdf"] {
             fs::write(layout.books.join(name), name).unwrap();
         }
+        install_zen(&volume, MIN_ZEN);
         let session = Session::open(&volume).unwrap();
         (root, session)
     }

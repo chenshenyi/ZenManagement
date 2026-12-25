@@ -11,3 +11,4 @@ pub mod screensaver;
 pub mod setlist;
 pub mod settings;
 pub mod storage;
+pub mod support;

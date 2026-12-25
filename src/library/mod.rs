@@ -24,6 +24,7 @@ use crate::problem::{Outcome, Problem};
 use crate::zen::books::existing;
 use crate::zen::catalog::{Catalog, Entry, Loaded, Show, Value};
 use crate::zen::layout::Layout;
+use crate::zen::support;
 
 /// 書庫裡的一本書（跟 Zen 的書庫頁一樣：書目裡有的與書檔資料夾裡有、書目還沒有的）
 #[derive(Debug, Clone, PartialEq)]
@@ -64,6 +65,7 @@ impl Session {
         if !volume.join(".kobo").is_dir() {
             return Err(Problem::Fatal(format!("找不到 Kobo（{}），請確認已用 USB 連線並掛載。", volume.display())));
         }
+        support::check(volume)?;
         let layout = Layout::of(volume);
         let Loaded { mut catalog, seen } = Catalog::load(&layout)?;
         let files = existing(&layout.books)?;

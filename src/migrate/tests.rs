@@ -1,5 +1,6 @@
 //! 對假 Kobo（tests/kobo-fixture 的資料庫加上合成的書檔）跑整個搬移。
 
+use crate::zen::support::{MIN_ZEN, install_zen};
 use std::fs;
 use std::path::Path;
 
@@ -7,7 +8,7 @@ use rusqlite::Connection;
 
 use super::*;
 use crate::device::sqlite::{query_rows, read_copy, text_at};
-use crate::zen::catalog::{Entry, MIN_ZEN, Value, install_zen};
+use crate::zen::catalog::{Entry, Value};
 
 const SCHEMA: &str = include_str!("../../tests/kobo-fixture/schema.sql");
 const DATA: &str = include_str!("../../tests/kobo-fixture/data.sql");

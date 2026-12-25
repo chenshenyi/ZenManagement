@@ -22,8 +22,9 @@ use crate::library::values::{Mode, set};
 use crate::paths::Local;
 use crate::problem::{Outcome, Problem};
 use crate::zen::books::{copy_in, remove_copies};
-use crate::zen::catalog::{Entry, check_zen};
+use crate::zen::catalog::Entry;
 use crate::zen::identity;
+use crate::zen::support;
 use converters::{TextEncoding, Traditional, decode_text};
 use pdf::{is_optimized, optimize_pdf};
 
@@ -174,7 +175,7 @@ fn prepare(item: &Item, options: &Options, work: &Path) -> Outcome<PathBuf> {
 
 /// 匯入；回傳略過的（已經在書庫的）書
 pub fn apply(session: &Session, items: &[Item], options: &Options, local: &Local) -> Outcome<Vec<String>> {
-    check_zen(&session.layout)?;
+    support::check(&session.layout.volume)?;
     let mut catalog = session.catalog.clone();
     let mut known: BTreeSet<String> = session.files.iter().map(|(_, id)| id.clone()).collect();
     known.extend(catalog.books.iter().map(|entry| entry.id.clone()));

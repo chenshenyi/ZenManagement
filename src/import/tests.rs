@@ -1,9 +1,10 @@
 //! 匯入 EPUB、PDF、txt 到假的 Zen 書庫。
 
+use crate::zen::support::{MIN_ZEN, install_zen};
 use std::fs;
 
 use super::*;
-use crate::zen::catalog::{Field, FieldType, MIN_ZEN, Show, Value, install_zen};
+use crate::zen::catalog::{Field, FieldType, Show, Value};
 
 #[test]
 fn imports_with_values_and_skips_known_books() {

@@ -19,8 +19,9 @@ use crate::device::report::format_size;
 use crate::paths::Local;
 use crate::problem::{Outcome, Problem};
 use crate::zen::books::{copy_in, existing, remove_copies};
-use crate::zen::catalog::{Catalog, check_zen};
+use crate::zen::catalog::Catalog;
 use crate::zen::layout::Layout;
+use crate::zen::support;
 use kobo::KoboLibrary;
 use plan::Plan;
 
@@ -30,6 +31,7 @@ const SPACE_HEADROOM_BYTES: u64 = 16 * 1024 * 1024;
 /// 預覽：讀 Kobo 的資料庫與 Zen 的書目，算出計畫；回傳計畫與讀取時書目的雜湊（寫回前比對）
 pub fn preview(volume: &Path) -> Outcome<(Plan, Option<String>)> {
     let database = database_path(volume)?;
+    support::check(volume)?;
     let kobo: KoboLibrary = kobo::read(&database)?;
     let layout = Layout::of(volume);
     let loaded = Catalog::load(&layout)?;
@@ -52,7 +54,7 @@ pub fn apply(volume: &Path, plan: &Plan, seen: Option<&str>, local: &Local, dele
     let layout = Layout::of(volume);
     let mut done = Done::default();
     if plan.has_books() {
-        check_zen(&layout)?;
+        support::check(volume)?;
         let free = disk_usage(volume)?.free;
         let needed = plan.total_size() + SPACE_HEADROOM_BYTES;
         if free < needed {
@@ -71,6 +73,7 @@ pub fn apply(volume: &Path, plan: &Plan, seen: Option<&str>, local: &Local, dele
     }
     if delete_shelves && !plan.shelves.is_empty() {
         let database = database_path(volume)?;
+        support::check(volume)?;
         let ((shelves, memberships), backup) = kobo::delete_shelves(&database, local)
             .map_err(|problem| problem.with_note("書已經搬到 Zen；重新執行搬移只會再標記書櫃刪除。"))?;
         done.shelves = Some((shelves, memberships, backup));

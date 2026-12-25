@@ -1,11 +1,12 @@
 //! 書庫操作對假的 Zen 書庫（暫存目錄）跑一次：找書、改值、移除。
 
+use crate::zen::support::{MIN_ZEN, install_zen};
 use std::fs;
 
 use super::removing::remove;
 use super::values::{Mode, set};
 use super::*;
-use crate::zen::catalog::{Field, FieldType, MIN_ZEN, install_zen};
+use crate::zen::catalog::{Field, FieldType};
 
 fn volume() -> (tempfile::TempDir, PathBuf) {
     let root = tempfile::tempdir().unwrap();

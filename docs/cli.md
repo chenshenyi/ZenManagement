@@ -56,8 +56,10 @@
   數字改文字或標籤照顯示的寫法轉成文字；`--position` 從 1 開始。
 
 書目（`library.json`）讀第 1 版與第 2 版、一律寫第 2 版：第 1 版的 `multiple: true`（文字或數字）讀成標籤，數字值轉成文字；
-預覽會寫「書目會從第 1 版轉成第 2 版的格式。」。寫書目（`fields`、`set`、`set-batch`、`import`、`migrate`、`remove`、修復與重新產生）前
-檢查 Kobo 上 Zen 的版本（`.adds/zen/VERSION`）：比 0.1.8 舊或讀不到時拒絕（exit 3），請先用 `install` 更新 Zen。
+預覽會寫「書目會從第 1 版轉成第 2 版的格式。」。
+
+最低支援版本是 Zen 0.1.14（`src/zen/support.rs`）。讀寫書庫、演出清單、設定、螢幕保護圖與 `migrate` 前檢查 `.adds/zen/VERSION`：
+比較舊或沒有這個檔時拒絕（exit 3），請先用 `install` 更新 Zen；檔案在但讀不出來時是讀取失敗（exit 1）。
 
 ### books
 

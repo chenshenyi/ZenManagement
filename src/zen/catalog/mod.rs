@@ -6,8 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs;
 use std::io::ErrorKind;
-#[cfg(test)]
-use std::path::Path;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -15,14 +13,12 @@ use serde::{Deserialize, Serialize};
 use crate::device::database::backup::BackupNaming;
 use crate::paths::{CATALOG_BACKUP_DIR, Local};
 use crate::problem::{Outcome, Problem};
-use crate::zen::install::installed_version;
 use crate::zen::layout::Layout;
 use crate::zen::storage::{self, fingerprint};
+use crate::zen::support;
 
 /// 這版寫的格式
 pub const VERSION: u32 = 2;
-/// 第一個讀得懂第 2 版書目的 Zen；Kobo 上的 Zen 比這舊（或讀不到版本）時不寫書目
-pub const MIN_ZEN: &str = "0.1.8";
 const NAMING: BackupNaming = BackupNaming { prefix: "library-", suffix: ".json" };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -199,7 +195,7 @@ impl Catalog {
 
     /// 檢查後寫回 Kobo；成功時回傳備份（原本沒有書目時是 None）。Kobo 上的 Zen 讀不懂第 2 版時拒絕
     pub fn store(&self, layout: &Layout, local: &Local, seen: Option<&str>) -> Outcome<Option<PathBuf>> {
-        check_zen(layout)?;
+        support::check(&layout.volume)?;
         self.check().map_err(|reason| Problem::Fatal(format!("書目內容不一致，沒有寫入：{reason}")))?;
         let mut catalog = self.clone();
         catalog.version = VERSION;
@@ -253,41 +249,6 @@ impl Catalog {
         }
         Ok(())
     }
-}
-
-/// 「0.1.8」「v0.1.8」「0.1.8 abc1234」（Zen 的 VERSION 是「版本 commit」）→ [0, 1, 8]；讀不懂時是 None
-fn parse_version(text: &str) -> Option<Vec<u64>> {
-    let text = text.split_whitespace().next()?.trim_start_matches('v');
-    let core = text.split(['-', '+']).next()?;
-    core.split('.').map(|part| part.parse().ok()).collect()
-}
-
-/// Kobo 上的 Zen 至少是 [`MIN_ZEN`]（讀得懂第 2 版書目）
-pub fn check_zen(layout: &Layout) -> Outcome {
-    let installed = installed_version(&layout.volume);
-    let enough = installed
-        .as_deref()
-        .and_then(parse_version)
-        .zip(parse_version(MIN_ZEN))
-        .is_some_and(|(installed, minimum)| installed >= minimum);
-    if enough {
-        return Ok(());
-    }
-    let found = installed
-        .map_or_else(|| "讀不到 Kobo 上 Zen 的版本".to_owned(), |version| format!("Kobo 上的 Zen 是 {version}"));
-    Err(Problem::Refused(format!(
-        "{found}，要 {MIN_ZEN} 以上才讀得懂新的書目格式；請先用「安裝或更新 Zen」更新，書目沒有變更。"
-    )))
-}
-
-/// 測試用：在假的 Kobo 上放一個讀得懂第 2 版書目的 Zen
-#[cfg(test)]
-pub fn install_zen(volume: &Path, version: &str) {
-    use crate::zen::install::VERSION_FILE;
-    use crate::zen::layout::PROGRAM_RELATIVE;
-    let program = volume.join(PROGRAM_RELATIVE);
-    fs::create_dir_all(&program).unwrap();
-    fs::write(program.join(VERSION_FILE), format!("{version}\n")).unwrap();
 }
 
 #[cfg(test)]

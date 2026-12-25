@@ -8,10 +8,12 @@ use crate::problem::{Outcome, Problem};
 use crate::zen::layout::Layout;
 use crate::zen::settings::Settings;
 use crate::zen::settings::schema::Key;
+use crate::zen::support;
 
 /// 讀 Kobo 上的 Zen 設定
 pub fn open(volume: &Path) -> Outcome<(Layout, Settings)> {
     require_kobo(volume)?;
+    support::check(volume)?;
     let layout = Layout::of(volume);
     let settings = Settings::load(&layout)?;
     Ok((layout, settings))
@@ -67,6 +69,7 @@ mod tests {
 
     use super::*;
     use crate::zen::settings::tests::install_samples;
+    use crate::zen::support::{MIN_ZEN, install_zen};
 
     #[test]
     fn unknown_keys_can_only_be_removed() {
@@ -74,6 +77,7 @@ mod tests {
         fs::create_dir_all(directory.path().join(".kobo")).unwrap();
         let layout = Layout::of(directory.path());
         install_samples(&layout);
+        install_zen(directory.path(), MIN_ZEN);
         fs::create_dir_all(&layout.config).unwrap();
         fs::write(
             layout.settings(),

@@ -9,10 +9,12 @@ use crate::paths::{Local, display};
 use crate::problem::{Outcome, Problem};
 use crate::zen::layout::Layout;
 use crate::zen::screensaver::{self, Picture, picture::SCREEN};
+use crate::zen::support;
 
 /// Kobo 上的螢幕保護圖
 pub fn pictures(volume: &Path) -> Outcome<Vec<Picture>> {
     require_kobo(volume)?;
+    support::check(volume)?;
     Ok(screensaver::list(&Layout::of(volume)))
 }
 
@@ -30,6 +32,7 @@ pub fn list_lines(pictures: &[Picture]) -> Vec<String> {
 /// 加入：轉成灰階、Sage 螢幕大小的 PNG 再複製
 pub fn add(volume: &Path, files: &[PathBuf], apply: bool) -> Outcome<Report> {
     require_kobo(volume)?;
+    support::check(volume)?;
     let layout = Layout::of(volume);
     let additions = screensaver::plan(&layout, files)?;
     if additions.is_empty() {
@@ -50,6 +53,7 @@ pub fn add(volume: &Path, files: &[PathBuf], apply: bool) -> Outcome<Report> {
 /// 移除：先移到電腦的 `~/zen-removed/<日期>/screensaver/`
 pub fn remove(volume: &Path, names: &[String], apply: bool) -> Outcome<Report> {
     require_kobo(volume)?;
+    support::check(volume)?;
     let layout = Layout::of(volume);
     let chosen = screensaver::find(&layout, names)?;
     if chosen.is_empty() {

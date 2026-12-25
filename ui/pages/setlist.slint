@@ -1,94 +1,147 @@
-// 演出清單：場次與曲序。改動先記在視窗裡，按「儲存…」預覽、確認後一次寫回 Kobo。
+// 演出清單：場次 → 節 → 曲序。改動先記在視窗裡，按「儲存…」預覽、確認後一次寫回 Kobo。
+// 把書加進來在「書庫」頁右邊的「演出清單」分頁。
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { DragHandle, DragList, Select } from "../controls.slint";
+import { DragHandle, DragList } from "../controls.slint";
 import { ActionButton, ButtonStyle, Caption, Card, SectionTitle, TextField } from "../widgets.slint";
-import { AppState, SetlistSection } from "../state.slint";
+import { AppState, SetlistConcert, SetlistSection } from "../state.slint";
 
-component SectionCard inherits Card {
+component SectionBlock inherits VerticalLayout {
     in property <SetlistSection> section;
+    in property <int> concert;
+    in property <int> index;
+    in property <int> count;
+    // 只有一個沒有名稱的節時不顯示節的標題
+    private property <bool> headed: root.count > 1 || root.section.name != "";
+    spacing: 8px;
+    if root.headed: HorizontalLayout {
+        spacing: 8px;
+        name := TextField {
+            horizontal-stretch: 1;
+            text: root.section.name;
+            placeholder: "第 \{root.index + 1} 節";
+            accepted(text) => { AppState.setlist-rename-section(root.concert, root.index, text); }
+        }
+        if name.text != root.section.name: ActionButton {
+            text: "改名";
+            clicked => { AppState.setlist-rename-section(root.concert, root.index, name.text); }
+        }
+        ActionButton {
+            text: "節上移";
+            kind: ButtonStyle.ghost;
+            enabled: root.index > 0;
+            clicked => { AppState.setlist-move-section(root.concert, root.index, root.index - 1); }
+        }
+        ActionButton {
+            text: "節下移";
+            kind: ButtonStyle.ghost;
+            enabled: root.index + 1 < root.count;
+            clicked => { AppState.setlist-move-section(root.concert, root.index, root.index + 1); }
+        }
+        ActionButton {
+            text: "刪除節";
+            kind: ButtonStyle.danger;
+            enabled: root.count > 1;
+            clicked => { AppState.setlist-remove-section(root.concert, root.index); }
+        }
+    }
+    list := DragList {
+        count: root.section.pieces.length;
+        pitch: 40px;
+        gap: 8px;
+        top: 0px;
+        reorder(from, to) => { AppState.setlist-move-piece(root.concert, root.index, from, to); }
+        VerticalLayout {
+            spacing: 8px;
+            for piece[position] in root.section.pieces: HorizontalLayout {
+                height: 32px;
+                spacing: 8px;
+                opacity: list.from == position ? 0.5 : 1;
+                DragHandle {
+                    label: piece.title;
+                    moved(distance) => { list.drag(position, distance); }
+                    dropped(distance) => { list.drop(position, distance); }
+                    step(delta) => {
+                        if position + delta >= 0 && position + delta < root.section.pieces.length {
+                            AppState.setlist-move-piece(root.concert, root.index, position, position + delta);
+                        }
+                    }
+                }
+                Text {
+                    text: (position + 1) + ". " + piece.title;
+                    color: Theme.text;
+                    font-size: Theme.font-body;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.index > 0: ActionButton {
+                    text: "到上一節";
+                    kind: ButtonStyle.ghost;
+                    clicked => { AppState.setlist-transfer-piece(root.concert, root.index, position, root.index - 1); }
+                }
+                if root.index + 1 < root.count: ActionButton {
+                    text: "到下一節";
+                    kind: ButtonStyle.ghost;
+                    clicked => { AppState.setlist-transfer-piece(root.concert, root.index, position, root.index + 1); }
+                }
+                ActionButton {
+                    text: "拿掉";
+                    kind: ButtonStyle.ghost;
+                    clicked => { AppState.setlist-remove-piece(root.concert, root.index, position); }
+                }
+            }
+        }
+    }
+    if root.section.pieces.length == 0: Caption { text: "還沒有曲子：到「書庫」頁選書，在右邊的「演出清單」加入。"; }
+}
+
+component ConcertCard inherits Card {
+    in property <SetlistConcert> concert;
     in property <int> index;
     VerticalLayout {
         padding: 12px;
-        spacing: 8px;
+        spacing: 10px;
         HorizontalLayout {
             spacing: 8px;
             name := TextField {
                 horizontal-stretch: 1;
-                text: root.section.name;
-                accepted(text) => { AppState.setlist-rename-section(root.index, text); }
+                text: root.concert.name;
+                accepted(text) => { AppState.setlist-rename-concert(root.index, text); }
             }
-            ActionButton {
+            if name.text != root.concert.name: ActionButton {
                 text: "改名";
-                visible: name.text != root.section.name;
-                clicked => { AppState.setlist-rename-section(root.index, name.text); }
+                clicked => { AppState.setlist-rename-concert(root.index, name.text); }
             }
             ActionButton {
                 text: "上移";
                 enabled: root.index > 0;
-                clicked => { AppState.setlist-move-section(root.index, root.index - 1); }
+                clicked => { AppState.setlist-move-concert(root.index, root.index - 1); }
             }
             ActionButton {
                 text: "下移";
-                enabled: root.index + 1 < AppState.setlist-sections.length;
-                clicked => { AppState.setlist-move-section(root.index, root.index + 1); }
+                enabled: root.index + 1 < AppState.setlist-concerts.length;
+                clicked => { AppState.setlist-move-concert(root.index, root.index + 1); }
             }
             ActionButton {
                 text: "刪除場次";
                 kind: ButtonStyle.danger;
-                clicked => { AppState.setlist-remove-section(root.index); }
+                clicked => { AppState.setlist-remove-concert(root.index); }
             }
         }
-        list := DragList {
-            count: root.section.pieces.length;
-            pitch: 40px;
-            gap: 8px;
-            top: 0px;
-            reorder(from, to) => { AppState.setlist-move-piece(root.index, from, to); }
-            VerticalLayout {
-                spacing: 8px;
-                for piece[position] in root.section.pieces: HorizontalLayout {
-                    height: 32px;
-                    spacing: 8px;
-                    opacity: list.from == position ? 0.5 : 1;
-                    DragHandle {
-                        label: piece.title;
-                        moved(distance) => { list.drag(position, distance); }
-                        dropped(distance) => { list.drop(position, distance); }
-                        step(delta) => {
-                            if position + delta >= 0 && position + delta < root.section.pieces.length {
-                                AppState.setlist-move-piece(root.index, position, position + delta);
-                            }
-                        }
-                    }
-                    Text {
-                        text: (position + 1) + ". " + piece.title;
-                        color: Theme.text;
-                        font-size: Theme.font-body;
-                        horizontal-stretch: 1;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                    ActionButton {
-                        text: "拿掉";
-                        kind: ButtonStyle.ghost;
-                        clicked => { AppState.setlist-remove-piece(root.index, position); }
-                    }
-                }
-            }
+        for section[part] in root.concert.sections: SectionBlock {
+            section: section;
+            concert: root.index;
+            index: part;
+            count: root.concert.sections.length;
         }
         HorizontalLayout {
-            spacing: 8px;
-            choice := Select {
-                horizontal-stretch: 1;
-                model: AppState.setlist-choices;
-                placeholder: "沒有符合的書";
-            }
+            alignment: start;
             ActionButton {
-                text: "加到這一場";
-                enabled: choice.current-index >= 0 && choice.current-index < AppState.setlist-choices.length;
-                clicked => { AppState.setlist-add-piece(root.index, choice.current-index); }
+                text: "新增一節";
+                kind: ButtonStyle.ghost;
+                clicked => { AppState.setlist-add-section(root.index, ""); }
             }
         }
     }
@@ -98,22 +151,18 @@ export component SetlistPage inherits VerticalLayout {
     padding: Theme.page-padding;
     spacing: 12px;
     SectionTitle { text: "演出清單"; }
-    Caption { text: "Zen 主選單勾「演出清單」後照這裡的場次與曲序列出；翻過一首的頭尾會接同一場的前後首。"; }
+    Caption { text: "Zen 主選單勾「演出清單」後照這裡的場次、節與曲序列出；翻過一首的頭尾會接同一場的前後首。分節要 Zen 0.1.17 以上。"; }
     if AppState.setlist-problem != "": Caption { text: AppState.setlist-problem; }
-    TextField {
-        placeholder: "搜尋要加的書（書名或檔名）";
-        edited(text) => { AppState.setlist-search(text); }
-    }
     ScrollView {
         vertical-stretch: 1;
         VerticalLayout {
             spacing: 12px;
             alignment: start;
-            for section[index] in AppState.setlist-sections: SectionCard {
-                section: section;
+            for concert[index] in AppState.setlist-concerts: ConcertCard {
+                concert: concert;
                 index: index;
             }
-            if AppState.setlist-sections.length == 0: Caption {
+            if AppState.setlist-concerts.length == 0: Caption {
                 text: AppState.connected ? "還沒有場次，在下面新增。" : "Kobo 沒有連線。";
             }
         }
@@ -128,7 +177,7 @@ export component SetlistPage inherits VerticalLayout {
             text: "新增場次";
             enabled: AppState.connected && new-name.text != "";
             clicked => {
-                AppState.setlist-add-section(new-name.text);
+                AppState.setlist-add-concert(new-name.text);
                 new-name.text = "";
             }
         }

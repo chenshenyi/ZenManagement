@@ -1,0 +1,40 @@
+// 側欄的「演出清單」分頁：選到的書在哪些場次（亮起來的），點了直接加入或移出
+
+import { Theme } from "../../theme.slint";
+import { ActionButton, ButtonStyle, Caption } from "../../widgets.slint";
+import { AppState, BookConcert } from "../../state.slint";
+
+export component ConcertList inherits VerticalLayout {
+    in property <[BookConcert]> concerts;
+    spacing: 14px;
+    alignment: start;
+    for concert[index] in root.concerts: VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: concert.name;
+            color: Theme.text;
+            font-size: Theme.font-body;
+            font-weight: 600;
+            overflow: elide;
+        }
+        for section[part] in concert.sections: HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: (section.member ? "✓ 已加入" : "未加入") + (section.label == "" ? "" : "　" + section.label);
+                color: section.member ? Theme.text : Theme.secondary;
+                font-size: Theme.font-body;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            ActionButton {
+                text: section.member ? "移出" : "加入";
+                kind: section.member ? ButtonStyle.ghost : ButtonStyle.primary;
+                clicked => { AppState.concert-toggle(index, part); }
+            }
+        }
+    }
+    if root.concerts.length == 0: Caption {
+        text: AppState.setlist-problem != "" ? AppState.setlist-problem : "還沒有場次，到「演出清單」頁新增。";
+    }
+}

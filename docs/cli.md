@@ -257,15 +257,20 @@ Kobo 的 `.kobo/KoboRoot.tgz`（暫存檔 rename、寫後比對，失敗時刪�
 
 ## setlist（演出清單）
 
-寫 Zen 的 `setlist.json`（格式見 Zen 的 `docs/formats.md`）。沒有子命令時列出場次與曲目。場次與曲目的編號從 1 開始；
+寫 Zen 的 `setlist.json`（格式見 Zen 的 `docs/formats.md`）。沒有子命令時列出場次、節與曲目。場次、節與曲目的編號從 1 開始；
 沒帶 `--apply` 只預覽改完的整份清單。需要支援演出清單的 Zen 版本。
+
+每場只有一個沒有名稱的節時寫第 1 版格式（Zen 0.1.16 讀得到）；有分節時寫第 2 版，Kobo 上的 Zen 要 0.1.17 以上，否則拒絕（exit 3）。
 
 | 子命令 | 做什麼 |
 |---|---|
-| `section-add <名稱>`、`section-rename <場次> <名稱>` | 新增、改名 |
-| `section-remove <場次>`、`section-move <場次> --position <n>` | 刪除、調整順序 |
-| `add <場次> --book <書>…` | 加到場次最後面（書用路徑、識別碼或書名找，同 `set`） |
-| `remove <場次> <第幾首>`、`move <場次> <第幾首> --position <n>` | 拿掉、調整曲序 |
+| `concert-add <名稱>`、`concert-rename <場次> <名稱>` | 新增場次、改名 |
+| `concert-remove <場次>`、`concert-move <場次> --position <n>` | 刪除場次、調整順序 |
+| `section-add <場次> [名稱]`、`section-rename <場次> <節> <名稱>` | 新增節（名稱可省略）、改名（空字串是沒有名稱） |
+| `section-remove <場次> <節>`、`section-move <場次> <節> --position <n>` | 刪除節（最後一節不能刪）、調整順序 |
+| `add <場次> [--section <節>] --book <書>…` | 加到那一節最後面（書用路徑、識別碼或書名找，同 `set`） |
+| `remove <場次> <第幾首> [--section <節>]` | 拿掉（不動書檔） |
+| `move <場次> <第幾首> [--section <節>] --position <n>` 或 `--to-section <節>` | 調整曲序，或移到另一節最後面 |
 
 書被改名或換過內容（`repair-pdf`、`rebuild-novel`）後，清單依識別碼或路徑對回去；移除的書留在清單裡標「找不到書檔」
 （Zen 不列），加回來就接上。

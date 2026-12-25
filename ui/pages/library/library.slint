@@ -9,6 +9,7 @@ import { AppState } from "../../state.slint";
 import { ValueEditor } from "../../values.slint";
 import { BatchEditor } from "../../batch.slint";
 import { MarkList } from "marks.slint";
+import { ConcertList } from "concerts.slint";
 import { Chip, FilterButton } from "filter.slint";
 
 component BookItem inherits Rectangle {
@@ -56,7 +57,7 @@ component BookItem inherits Rectangle {
     }
 }
 
-// 側欄切換「欄位」「書籤與跳轉」的分頁鈕
+// 側欄切換「欄位」「書籤與跳轉」「演出清單」的分頁鈕
 component DetailTab inherits ActionButton {
     in property <int> tab;
     kind: AppState.detail-tab == root.tab ? ButtonStyle.primary : ButtonStyle.ghost;
@@ -154,8 +155,8 @@ export component LibraryPage inherits HorizontalLayout {
             vertical-stretch: 1;
             if AppState.books.length == 0: EmptyState {
                 icon: @image-url("../../icons/book.svg");
-                title: AppState.connected ? "沒有書" : "Kobo 沒有連線";
-                message: AppState.connected ? "在「匯入」頁加入書，或在「Kobo」頁從原廠書庫搬過來。" : AppState.status;
+                title: !AppState.connected ? "Kobo 沒有連線" : AppState.status != "" ? "沒有可以列出的書" : "沒有書";
+                message: AppState.connected && AppState.status == "" ? "在「匯入」頁加入書，或在「Kobo」頁從原廠書庫搬過來。" : AppState.status;
             }
             ListView {
                 for book in AppState.books: BookItem {
@@ -223,7 +224,21 @@ export component LibraryPage inherits HorizontalLayout {
                     text: "書籤與跳轉";
                     tab: 1;
                 }
+                DetailTab {
+                    text: "演出清單";
+                    tab: 2;
+                }
             }
+            if AppState.detail-tab == 2: ScrollView {
+                vertical-stretch: 1;
+                // 內容高度要明講，不然捲動範圍是 0（內容被裁掉卻捲不動）
+                content-height: concert-list.preferred-height;
+                concert-list := ConcertList {
+                    width: parent.width - 12px;
+                    concerts: AppState.book-concerts;
+                }
+            }
+            if AppState.detail-tab == 2: Caption { text: "按了直接存檔；加入的書排在那一節最後面，曲序在「演出清單」頁調整。"; }
             if AppState.detail-tab == 1: ScrollView {
                 vertical-stretch: 1;
                 // 內容高度要明講，不然捲動範圍是 0（內容被裁掉卻捲不動）

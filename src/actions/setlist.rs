@@ -28,16 +28,21 @@ pub fn title(session: &Session, piece: &Piece) -> String {
     }
 }
 
-/// 整份清單，一行一首
+/// 整份清單，一行一首；有分節時另外列出節
 pub fn lines(session: &Session, setlist: &Setlist) -> Vec<String> {
-    if setlist.sections.is_empty() {
+    if setlist.concerts.is_empty() {
         return vec!["演出清單是空的。".to_owned()];
     }
     let mut lines = Vec::new();
-    for (number, section) in setlist.sections.iter().enumerate() {
-        lines.push(format!("場次 {}：{}", number + 1, section.name));
-        let pieces = section.books.iter().enumerate();
-        lines.extend(pieces.map(|(index, piece)| format!("  {}. {}", index + 1, title(session, piece))));
+    for (number, concert) in setlist.concerts.iter().enumerate() {
+        lines.push(format!("場次 {}：{}", number + 1, concert.name));
+        for (part, section) in concert.sections.iter().enumerate() {
+            if concert.sections.len() > 1 || !section.name.is_empty() {
+                lines.push(format!("  第 {} 節 {}", part + 1, section.name).trim_end().to_owned());
+            }
+            let pieces = section.books.iter().enumerate();
+            lines.extend(pieces.map(|(index, piece)| format!("  {}. {}", index + 1, title(session, piece))));
+        }
     }
     lines
 }
@@ -48,10 +53,11 @@ pub fn save(volume: &Path, setlist: &Setlist, seen: Option<&str>, apply: bool) -
     if current.seen.as_deref() != seen {
         return Err(Problem::Refused("Kobo 上的演出清單在讀取之後被改過，沒有寫入；請重新讀取後再試。".to_owned()));
     }
+    setlist.check_zen(&session.layout)?;
     let mut shown = vec!["演出清單會改成：".to_owned()];
     shown.extend(lines(&session, setlist));
     if !apply {
-        let pending = setlist.sections != current.setlist.sections;
+        let pending = *setlist != current.setlist;
         return Ok(Report { lines: shown, pending });
     }
     let backup = setlist.store(&session.layout, &Local::from_environment()?, seen)?;

@@ -136,19 +136,15 @@ export struct PictureRow {
     image: image,
 }
 
-// 演出清單：場次 → 節 → 曲子
-export struct SetlistPiece {
+// 演出清單右欄的一列：節的標題或一首曲子
+export struct SetlistRow {
+    header: bool,
+    // 第幾節（標題列）
+    section: int,
+    // 曲名；標題列是節的名稱
     title: string,
-}
-
-export struct SetlistSection {
-    name: string,
-    pieces: [SetlistPiece],
-}
-
-export struct SetlistConcert {
-    name: string,
-    sections: [SetlistSection],
+    // 標題列沒有名稱時的提示
+    hint: string,
 }
 
 // 書庫側欄：選到的書在不在這一節
@@ -217,7 +213,14 @@ export global AppState {
     in property <[PictureRow]> screensavers;
 
     // 演出清單
-    in property <[SetlistConcert]> setlist-concerts;
+    // 左欄的場次名稱、選到第幾場、那一場的名稱與各列
+    in property <[string]> setlist-concerts;
+    in property <int> setlist-selected;
+    in property <int> setlist-revision;
+    in property <int> setlist-section-count;
+    in property <string> setlist-name;
+    in property <[SetlistRow]> setlist-rows;
+    in property <bool> setlist-headed;
     in property <[BookConcert]> book-concerts;
     in property <bool> setlist-dirty;
     in property <string> setlist-problem;
@@ -295,17 +298,18 @@ export global AppState {
     callback screensaver-add();
     callback screensaver-remove(string);
 
+    callback setlist-select(int);
     callback setlist-add-concert(string);
-    callback setlist-rename-concert(int, string);
-    callback setlist-remove-concert(int);
+    callback setlist-rename-concert(string);
+    callback setlist-remove-concert();
     callback setlist-move-concert(int, int);
-    callback setlist-add-section(int, string);
-    callback setlist-rename-section(int, int, string);
-    callback setlist-remove-section(int, int);
-    callback setlist-move-section(int, int, int);
-    callback setlist-remove-piece(int, int, int);
-    callback setlist-move-piece(int, int, int, int);
-    callback setlist-transfer-piece(int, int, int, int);
+    callback setlist-add-section();
+    callback setlist-rename-section(int, string);
+    callback setlist-remove-section(int);
+    callback setlist-remove-piece(int);
+    callback setlist-drag-row(int, int);
+    callback setlist-step-row(int, int);
+    pure callback setlist-shown-slot(int, int) -> int;
     callback concert-toggle(int, int);
     callback setlist-revert();
     callback setlist-save();
